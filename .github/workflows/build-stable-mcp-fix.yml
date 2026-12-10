@@ -119,3 +119,5 @@ jobs:
           name: engine-build-log
           path: src-tauri/target/engine-build.log
           if-no-files-found: ignore
+
+# Fresh CI run after runner startup failures.

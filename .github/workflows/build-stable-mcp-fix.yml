@@ -1,8 +1,8 @@
-name: Jan Stable MCP Fix (macOS arm64)
+name: Jan Stable Doubao Search (macOS arm64)
 
 on:
   push:
-    branches: [stable-mcp-fix]
+    branches: [stable-doubao-search]
     paths:
       - '.github/workflows/build-stable-mcp-fix.yml'
   workflow_dispatch:
@@ -44,6 +44,9 @@ jobs:
       - name: Run upstream MCP regression tests
         run: |
           yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts
+      - name: Run native search provider tests
+        working-directory: src-tauri
+        run: cargo test -p tauri-plugin-websearch --no-default-features
       - name: Configure arm64-only DMG
         run: |
           node --input-type=commonjs <<'NODE'
@@ -97,7 +100,7 @@ jobs:
       - name: Upload DMG and SHA256
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Jan-0.8.8-MCP-Fix-macOS-arm64
+          name: Jan-0.8.8-Doubao-Search-macOS-arm64
           path: |
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.sha256
@@ -106,7 +109,7 @@ jobs:
         if: failure() && steps.verify_package.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Jan-0.8.8-MCP-Fix-macOS-arm64-UNVERIFIED
+          name: Jan-0.8.8-Doubao-Search-macOS-arm64-UNVERIFIED
           path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: ignore
       - name: Upload engine build log

@@ -75,6 +75,7 @@ jobs:
       - name: Build app and DMG
         run: yarn build
       - name: Verify native architecture and package
+        id: verify_package
         shell: bash
         run: |
           set -euo pipefail
@@ -85,13 +86,14 @@ jobs:
           for binary in jan-llama-worker mlx-server; do
             path=$(find "$app/Contents/Resources" -name "$binary" -type f -print -quit)
             test -n "$path"
-            lipo -verify_arch arm64 "$path"
+            echo "$binary: $(lipo -archs "$path")"
+            lipo "$path" -verify_arch arm64
           done
           codesign --verify --deep --strict "$app"
           dmg=$(find "$root/dmg" -name '*.dmg' -type f -print -quit)
           test -n "$dmg"
           hdiutil verify "$dmg"
-          shasum -a 256 "$dmg" > "$dmg.sha256"
+          (cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
       - name: Upload DMG and SHA256
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -100,6 +102,13 @@ jobs:
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.sha256
           if-no-files-found: error
+      - name: Preserve unverified DMG for diagnostics
+        if: failure() && steps.verify_package.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Jan-0.8.8-MCP-Fix-macOS-arm64-UNVERIFIED
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: ignore
       - name: Upload engine build log
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

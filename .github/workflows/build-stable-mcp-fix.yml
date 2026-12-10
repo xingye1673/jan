@@ -46,7 +46,7 @@ jobs:
           yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts
       - name: Run native search provider tests
         working-directory: src-tauri
-        run: cargo test -p tauri-plugin-websearch --no-default-features
+        run: cargo test --manifest-path plugins/tauri-plugin-websearch/Cargo.toml --no-default-features
       - name: Configure arm64-only DMG
         run: |
           node --input-type=commonjs <<'NODE'

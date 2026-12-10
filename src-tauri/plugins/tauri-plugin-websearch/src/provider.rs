@@ -88,6 +88,7 @@ pub fn create_provider(
         Some("tavily") => Ok(Box::new(TavilyProvider::new(api_key)?)),
         Some("searxng") => Ok(Box::new(SearxngProvider::new(endpoint)?)),
         Some("you") => Ok(Box::new(YouComProvider::new(api_key)?)),
+        Some("doubao") => Ok(Box::new(DoubaoProvider::new(api_key)?)),
         Some(other) => Err(format!("Unknown web search provider '{other}'")),
     }
 }
@@ -957,9 +958,147 @@ pub fn clamp_count(requested: Option<u64>) -> u32 {
     }
 }
 
+
+/// Doubao Search Custom edition, using the same API-key endpoint for prepaid
+/// subscriptions and pay-as-you-go. Page fetching uses the existing local
+/// HTTP implementation; the search credential is never sent to page URLs.
+const DOUBAO_SEARCH_URL: &str = "https://open.feedcoopapi.com/search_api/web_search";
+
+pub struct DoubaoProvider {
+    api_key: String,
+    client: reqwest::Client,
+}
+
+impl DoubaoProvider {
+    pub fn new(api_key: Option<String>) -> Result<Self, String> {
+        Ok(Self {
+            api_key: require_key("Doubao Search", api_key)?,
+            client: build_http_client("Doubao Search")?,
+        })
+    }
+}
+
+fn doubao_search_body(query: &str, count: u32) -> Value {
+    json!({
+        "Query": clip_chars(query.trim(), 100),
+        "SearchType": "web",
+        "Count": count.clamp(1, SEARCH_MAX_COUNT),
+        "Filter": { "NeedUrl": true }
+    })
+}
+
+fn doubao_api_error(body: &Value) -> Option<String> {
+    let err = body.pointer("/ResponseMetadata/Error")
+        .filter(|v| !v.is_null())?;
+    let code = err.get("Code").or_else(|| err.get("CodeN"))
+        .map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string()))
+        .unwrap_or_else(|| "unknown".into());
+    let message = err.get("Message").and_then(Value::as_str)
+        .unwrap_or("request rejected");
+    Some(format!("Doubao Search API error {}: {}", clip_chars(&code, 80), clip_chars(message, 300)))
+}
+
+fn normalize_doubao_search(body: &Value, count: u32) -> Result<Vec<SearchResult>, String> {
+    if let Some(error) = doubao_api_error(body) {
+        return Err(error);
+    }
+    let result = body.get("Result").filter(|v| v.is_object())
+        .ok_or_else(|| "Doubao Search response missing Result".to_string())?;
+    let rows = match result.get("WebResults") {
+        Some(Value::Array(rows)) => rows,
+        None | Some(Value::Null) if result.get("ResultCount").and_then(Value::as_u64) == Some(0) => return Ok(Vec::new()),
+        _ => return Err("Doubao Search response missing WebResults".into()),
+    };
+    Ok(rows.iter().filter_map(|row| {
+        let url = row.get("Url")?.as_str()?.trim();
+        if !matches!(reqwest::Url::parse(url), Ok(parsed) if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some()) {
+            return None;
+        }
+        let title = row.get("Title").and_then(Value::as_str).unwrap_or(url);
+        let snippet = ["Summary", "Snippet", "Content"].iter()
+            .filter_map(|key| row.get(*key).and_then(Value::as_str))
+            .find(|text| !text.trim().is_empty()).unwrap_or("");
+        let published_at = row.get("PublishTime").and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty()).map(str::to_owned);
+        Some(SearchResult {
+            title: clip_chars(title, 300),
+            url: url.to_owned(),
+            snippet: clip_chars(snippet, 1000),
+            published_at,
+        })
+    }).take(count.min(SEARCH_MAX_COUNT) as usize).collect())
+}
+
+#[async_trait]
+impl SearchProvider for DoubaoProvider {
+    async fn search(&self, query: &str, count: u32) -> Result<Vec<SearchResult>, String> {
+        if query.trim().is_empty() {
+            return Err("Doubao Search query must not be empty".into());
+        }
+        let response = self.client.post(DOUBAO_SEARCH_URL)
+            .bearer_auth(&self.api_key)
+            .json(&doubao_search_body(query, count))
+            .send().await
+            .map_err(|e| format!("Doubao Search request failed: {e}"))?;
+        let status = response.status();
+        let body = response.json::<Value>().await;
+        if !status.is_success() {
+            let detail = body.as_ref().ok().and_then(doubao_api_error)
+                .unwrap_or_else(|| "request rejected".into());
+            return Err(format!("Doubao Search HTTP {}: {}", status.as_u16(), detail.replace(&self.api_key, "[redacted]")));
+        }
+        let body = body.map_err(|e| format!("Doubao Search invalid JSON response: {e}"))?;
+        normalize_doubao_search(&body, count.clamp(1, SEARCH_MAX_COUNT))
+            .map_err(|e| e.replace(&self.api_key, "[redacted]"))
+    }
+
+    async fn fetch(&self, url: &str) -> Result<FetchedPage, String> {
+        fetch_url_direct(&self.client, url, "Doubao Search").await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn doubao_requires_key_and_preserves_case_sensitive_request() {
+        assert!(create_provider(Some("doubao"), None, None).is_err());
+        assert!(create_provider(Some("doubao"), Some("test-key".into()), None).is_ok());
+        let body = doubao_search_body("中文搜索", 5);
+        assert_eq!(body["Query"], "中文搜索");
+        assert!(body.get("query").is_none());
+        assert_eq!(body["SearchType"], "web");
+        assert_eq!(body["Count"], 5);
+        assert_eq!(body["Filter"]["NeedUrl"], true);
+        assert_eq!(doubao_search_body(&"字".repeat(101), 50)["Query"].as_str().unwrap().chars().count(), 100);
+        assert_eq!(doubao_search_body("q", 50)["Count"], SEARCH_MAX_COUNT);
+    }
+
+    #[test]
+    fn doubao_normalizes_search_and_prefers_summary() {
+        let body = json!({"Result": {"ResultCount": 3, "WebResults": [
+            {"Title": "标题", "Url": "https://example.org/a", "Summary": "详细摘要", "Snippet": "短摘要", "PublishTime": "2026-01-01T00:00:00+08:00"},
+            {"Title": "无有效链接", "Url": "javascript:alert(1)"},
+            {"Title": "备用摘要", "Url": "https://example.org/b", "Summary": "", "Snippet": "短摘要"}
+        ]}});
+        let rows = normalize_doubao_search(&body, 5).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].snippet, "详细摘要");
+        assert_eq!(rows[0].published_at.as_deref(), Some("2026-01-01T00:00:00+08:00"));
+        assert_eq!(rows[1].snippet, "短摘要");
+        assert_eq!(normalize_doubao_search(&body, 1).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn doubao_distinguishes_api_errors_empty_results_and_invalid_payload() {
+        let error = json!({"ResponseMetadata": {"Error": {"Code": "10400", "Message": "invalid query"}}, "Result": null});
+        assert!(normalize_doubao_search(&error, 5).unwrap_err().contains("10400"));
+        assert!(normalize_doubao_search(&json!({"Result": {"ResultCount": 0}}), 5).unwrap().is_empty());
+        assert!(normalize_doubao_search(&json!({"Result": null}), 5).is_err());
+        assert!(normalize_doubao_search(&json!({"Result": {"ResultCount": 1}}), 5).is_err());
+    }
+
 
     #[test]
     fn clamp_count_defaults_and_caps() {

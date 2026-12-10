@@ -43,6 +43,13 @@ export const WEB_SEARCH_PROVIDERS: WebSearchProviderMeta[] = [
     secretKey: 'you-api-key',
     homepage: 'you.com',
   },
+  {
+    id: 'doubao',
+    label: 'Doubao Search (Volcengine)',
+    keyless: false,
+    secretKey: 'doubao-search-api-key',
+    homepage: 'console.volcengine.com',
+  },
 ]
 
 export const DEFAULT_SEARCH_PROVIDER = 'exa'

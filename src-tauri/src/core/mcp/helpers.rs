@@ -93,12 +93,15 @@ pub async fn run_mcp_commands<R: Runtime>(
         .and_then(Value::as_object)
         .ok_or("No mcpServers found in config")?;
 
-    log::trace!("MCP Servers: {server_map:#?}");
+    log::trace!("Configured MCP server count: {}", server_map.len());
 
     // Collect handles for initial server startup
     let mut startup_handles = Vec::new();
 
     for (name, config) in server_map {
+        if name == "Jan Browser MCP" {
+            continue;
+        }
         if extract_active_status(config) == Some(false) {
             log::trace!("Server {name} is not active, skipping.");
             continue;

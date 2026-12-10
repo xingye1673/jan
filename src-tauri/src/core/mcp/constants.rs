@@ -17,13 +17,10 @@ pub const DEFAULT_MCP_BACKOFF_MULTIPLIER: f64 = 2.0; // Double the delay each ti
 
 pub const DEFAULT_MCP_CONFIG: &str = r#"{
   "mcpServers": {
-    "Jan Browser MCP": {
+    "playwright": {
       "command": "npx",
-      "args": ["-y", "search-mcp-server@latest"],
-      "env": {
-        "BRIDGE_HOST": "127.0.0.1",
-        "BRIDGE_PORT": "17389"
-      },
+      "args": ["-y", "@playwright/mcp@latest", "--extension"],
+      "env": {},
       "active": false,
       "official": true
     },
@@ -74,3 +71,61 @@ pub const DEFAULT_MCP_CONFIG: &str = r#"{
     "maxToolOutputChars": 40000
   }
 }"#;
+
+pub const PLAYWRIGHT_MCP_NAME: &str = "playwright";
+
+/// Preserve the user's existing Playwright config (including local credentials).
+/// Remove only the retired Jan browser preset, never unrelated MCP servers.
+pub fn migrate_browser_preset(servers: &mut serde_json::Map<String, serde_json::Value>) -> bool {
+    let mut changed = servers.remove("Jan Browser MCP").is_some();
+    if !servers.contains_key(PLAYWRIGHT_MCP_NAME) {
+        servers.insert(PLAYWRIGHT_MCP_NAME.into(), serde_json::json!({
+            "command": "npx",
+            "args": ["-y", "@playwright/mcp@latest", "--extension"],
+            "env": {},
+            "active": false,
+            "official": true
+        }));
+        changed = true;
+    } else if let Some(config) = servers.get_mut(PLAYWRIGHT_MCP_NAME).and_then(|v| v.as_object_mut()) {
+        if config.get("official") != Some(&serde_json::Value::Bool(true)) {
+            config.insert("official".into(), serde_json::Value::Bool(true));
+            changed = true;
+        }
+    }
+    changed
+}
+
+#[cfg(test)]
+mod browser_preset_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn migration_preserves_existing_playwright_and_is_idempotent() {
+        let mut value = json!({
+            "Jan Browser MCP": {"active": true},
+            "playwright": {"command": "npx", "args": ["@playwright/mcp@latest", "--extension"],
+                "env": {"PLAYWRIGHT_MCP_EXTENSION_TOKEN": "test-placeholder"}, "active": true},
+            "custom": {"active": true}
+        });
+        let servers = value.as_object_mut().unwrap();
+        let mut expected = servers["playwright"].clone();
+        expected["official"] = json!(true);
+        assert!(migrate_browser_preset(servers));
+        assert!(!servers.contains_key("Jan Browser MCP"));
+        assert_eq!(servers["playwright"], expected);
+        assert_eq!(servers["custom"], json!({"active": true}));
+        assert!(!migrate_browser_preset(servers));
+    }
+
+    #[test]
+    fn new_default_is_inactive_without_credentials() {
+        let mut servers = serde_json::Map::new();
+        assert!(migrate_browser_preset(&mut servers));
+        let config: serde_json::Value = serde_json::from_str(DEFAULT_MCP_CONFIG).unwrap();
+        assert_eq!(servers["playwright"], config["mcpServers"]["playwright"]);
+        assert_eq!(servers["playwright"]["active"], false);
+        assert_eq!(servers["playwright"]["env"], json!({}));
+    }
+}

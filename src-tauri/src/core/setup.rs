@@ -49,26 +49,6 @@ pub fn migrate_mcp_servers(
             log::error!("Failed to add server config: {e}");
         }
     }
-    if mcp_version < 2 {
-        log::info!("Migrating MCP schema version 2: Adding Jan Browser MCP");
-        let result = add_server_config(
-            app_handle.clone(),
-            "Jan Browser MCP".to_string(),
-            serde_json::json!({
-                "command": "npx",
-                "args": ["-y", "search-mcp-server@latest"],
-                "env": {
-                    "BRIDGE_HOST": "127.0.0.1",
-                    "BRIDGE_PORT": "17389"
-                },
-                "active": false,
-                "official": true
-            }),
-        );
-        if let Err(e) = result {
-            log::error!("Failed to add Jan Browser MCP server config: {e}");
-        }
-    }
     if mcp_version < 3 {
         log::info!("Migrating MCP schema version 3: Updating Exa to streamable HTTP");
         if let Err(e) = migrate_exa_to_http(app_handle.clone()) {
@@ -324,6 +304,22 @@ pub fn setup_mcp<R: Runtime>(app: &App<R>) {
             if let Err(e) = fs::write(&config_path, DEFAULT_MCP_CONFIG) {
                 log::error!("Failed to create default MCP config: {e}");
             }
+        }
+
+        // Migrate before startup so an old active browser bridge is never spawned.
+        let migration = (|| -> Result<(), String> {
+            let raw = fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
+            let mut config: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+            let servers = config.get_mut("mcpServers").and_then(|v| v.as_object_mut())
+                .ok_or("mcpServers is not an object")?;
+            if crate::core::mcp::constants::migrate_browser_preset(servers) {
+                fs::write(&config_path, serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        })();
+        if let Err(e) = migration {
+            log::error!("Failed to migrate browser preset: {e}");
         }
 
         if let Err(e) = cleanup_all_stale_locks(&app_handle).await {

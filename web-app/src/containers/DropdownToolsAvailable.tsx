@@ -32,8 +32,8 @@ export default memo(function DropdownToolsAvailable({
   onOpenChange,
 }: DropdownToolsAvailableProps) {
   const allTools = useAppState((state) => state.tools)
-  // Filter out Jan Browser MCP tools
-  const tools = allTools.filter((tool) => tool.server !== 'Jan Browser MCP')
+  // The built-in browser has its own shortcut.
+  const tools = allTools.filter((tool) => tool.server !== 'playwright')
   const [isOpen, setIsOpen] = useState(false)
   const { t } = useTranslation()
 

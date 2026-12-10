@@ -43,7 +43,7 @@ jobs:
         run: make install-and-build
       - name: Run upstream MCP regression tests
         run: |
-          yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts
+          yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts src/hooks/__tests__/usePlaywrightBrowser.test.ts
       - name: Run native search provider tests
         working-directory: src-tauri
         run: cargo test --manifest-path plugins/tauri-plugin-websearch/Cargo.toml --no-default-features

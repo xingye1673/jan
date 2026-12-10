@@ -761,14 +761,14 @@ function MCPServersDesktop() {
                                       .join(', ')}
                                   </div>
                                 )}
-                              {config.official && (
+                              {key === 'playwright' && config.official && (
                                 <div className="mt-2 text-xs text-muted-foreground pt-2">
                                   <p className="mb-1">
-                                    Requires Jan Browser Extension to be installed
+                                    Requires Playwright MCP Bridge extension to be installed
                                     in your Chrome-based browser.
                                   </p>
                                   <a
-                                    href="https://chromewebstore.google.com/detail/jan-browser-mcp/mkciifcjehgnpaigoiaakdgabbpfppal"
+                                    href="https://github.com/microsoft/playwright-mcp/tree/main/extension"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-500 hover:underline"

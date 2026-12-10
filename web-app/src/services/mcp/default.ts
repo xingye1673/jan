@@ -86,9 +86,6 @@ export class DefaultMCPService implements MCPService {
     // No-op - not implemented in default service
   }
 
-  async checkJanBrowserExtensionConnected(): Promise<boolean> {
-    return false
-  }
 
   /**
    * Without a backend there is no token store, so every server reports

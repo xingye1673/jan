@@ -83,7 +83,6 @@ export interface MCPService {
   // MCP Server lifecycle management
   activateMCPServer(name: string, config: MCPServerConfig): Promise<void>
   deactivateMCPServer(name: string): Promise<void>
-  checkJanBrowserExtensionConnected(): Promise<boolean>
 
   // OAuth for remote (http/sse) servers
   /** Local read, no network: safe to call per row. */

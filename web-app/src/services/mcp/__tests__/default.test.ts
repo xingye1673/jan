@@ -108,12 +108,7 @@ describe('DefaultMCPService', () => {
     })
   })
 
-  describe('checkJanBrowserExtensionConnected', () => {
-    it('returns false', async () => {
-      const result = await svc.checkJanBrowserExtensionConnected()
-      expect(result).toBe(false)
-    })
-  })
+
 
   describe('OAuth', () => {
     /// Without a backend there is no token store, so nothing may advertise a

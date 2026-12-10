@@ -177,16 +177,12 @@ vi.mock('@/hooks/useChatAttachments', () => ({
   ),
 }))
 
-vi.mock('@/hooks/useJanBrowserExtension', () => ({
-  useJanBrowserExtension: () => ({
+vi.mock('@/hooks/usePlaywrightBrowser', () => ({
+  usePlaywrightBrowser: () => ({
     hasConfig: false,
     isActive: false,
     isLoading: false,
-    dialogOpen: false,
-    dialogState: null,
     toggleBrowser: vi.fn(),
-    handleCancel: vi.fn(),
-    setDialogOpen: vi.fn(),
   }),
 }))
 
@@ -276,10 +272,6 @@ vi.mock('@/containers/AvatarEmoji', () => ({
 }))
 vi.mock('@/containers/McpExtensionToolLoader', () => ({
   McpExtensionToolLoader: () => null,
-}))
-vi.mock('@/containers/dialogs/JanBrowserExtensionDialog', () => ({
-  __esModule: true,
-  default: () => null,
 }))
 vi.mock('@/containers/MovingBorder', () => ({
   MovingBorder: ({ children }: any) => <div>{children}</div>,

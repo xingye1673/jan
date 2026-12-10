@@ -119,17 +119,7 @@ describe('TauriMCPService – coverage', () => {
     })
   })
 
-  describe('checkJanBrowserExtensionConnected', () => {
-    it('invokes check_jan_browser_extension_connected', async () => {
-      const { invoke } = await import('@tauri-apps/api/core')
-      vi.mocked(invoke).mockResolvedValue(true)
 
-      const result = await svc.checkJanBrowserExtensionConnected()
-
-      expect(invoke).toHaveBeenCalledWith('check_jan_browser_extension_connected')
-      expect(result).toBe(true)
-    })
-  })
 
   describe('getMCPConfig – additional branches', () => {
     it('handles config with mcpServers and mcpSettings keys', async () => {

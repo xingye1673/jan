@@ -110,8 +110,7 @@ import {
   resolveAutoInlineBudget,
 } from '@/lib/attachmentProcessing'
 import { activePathTokens } from '@/lib/message-branching'
-import JanBrowserExtensionDialog from '@/containers/dialogs/JanBrowserExtensionDialog'
-import { useJanBrowserExtension } from '@/hooks/useJanBrowserExtension'
+import { usePlaywrightBrowser } from '@/hooks/usePlaywrightBrowser'
 import { useAgentMode } from '@/hooks/useAgentMode'
 import { useWebSearchConfig } from '@/hooks/useWebSearchConfig'
 import {
@@ -498,33 +497,13 @@ const ChatInput = memo(function ChatInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, projectAssistantId])
 
-  // Jan Browser Extension hook
   const {
-    hasConfig: hasJanBrowserMCPConfig,
-    isActive: janBrowserMCPActive,
-    isLoading: isJanBrowserMCPLoading,
-    dialogOpen: extensionDialogOpen,
-    dialogState: extensionDialogState,
+    hasConfig: hasPlaywrightConfig,
+    isActive: playwrightActive,
+    isLoading: playwrightLoading,
     toggleBrowser: handleBrowseClick,
-    disableDueToIncompatibleModel,
-    handleCancel: handleExtensionDialogCancel,
-    setDialogOpen: setExtensionDialogOpen,
-  } = useJanBrowserExtension()
-
-  // Check if model supports browser feature (requires both vision and tools)
-  const modelSupportsBrowser = useMemo(() => {
-    const capabilities = selectedModel?.capabilities || []
-    return capabilities.includes('vision') && capabilities.includes('tools')
-  }, [selectedModel?.capabilities])
-
-  // Auto-disable browser feature when model doesn't support it
-  useEffect(() => {
-    if (janBrowserMCPActive && !modelSupportsBrowser) {
-      disableDueToIncompatibleModel()
-    }
-    // disableDueToIncompatibleModel omitted: its !isActive guard makes stale closures safe.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [janBrowserMCPActive, modelSupportsBrowser])
+  } = usePlaywrightBrowser()
+  const modelSupportsBrowser = selectedModel?.capabilities?.includes('tools') ?? false
 
   const attachmentsEnabled = useAttachments((s) => s.enabled)
   const parsePreference = useAttachments((s) => s.parseMode)
@@ -624,7 +603,7 @@ const ChatInput = memo(function ChatInput({
 
   // Check if there are active MCP servers
   const hasActiveMCPServers =
-    tools.filter((tool) => tool.server !== 'Jan Browser MCP').length > 0
+    tools.filter((tool) => tool.server !== 'playwright').length > 0
 
   // Get MCP extension and its custom component
   const extensionManager = ExtensionManager.getInstance()
@@ -2428,21 +2407,23 @@ const ChatInput = memo(function ChatInput({
                     updateCurrentThreadAssistant,
                   }}
                 />
-                {showToolControls && hasJanBrowserMCPConfig && modelSupportsBrowser && (
+                {showToolControls && hasPlaywrightConfig && modelSupportsBrowser && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        disabled={isJanBrowserMCPLoading}
-                        className={cn(janBrowserMCPActive && "text-primary")}
+                        disabled={playwrightLoading}
+                        aria-pressed={playwrightActive}
+                        aria-label="Playwright MCP"
+                        className={cn(playwrightActive && "text-primary")}
                         onClick={
-                          isJanBrowserMCPLoading
+                          playwrightLoading
                             ? undefined
                             : handleBrowseClick
                         }
                       >
-                        {isJanBrowserMCPLoading ? (
+                        {playwrightLoading ? (
                           <IconLoader2
                             size={18}
                             className="text-primary animate-spin"
@@ -2452,7 +2433,7 @@ const ChatInput = memo(function ChatInput({
                             size={18}
                             className={cn(
                               'text-muted-foreground',
-                              janBrowserMCPActive && 'text-primary'
+                              playwrightActive && 'text-primary'
                             )}
                           />
                         )}
@@ -2460,9 +2441,9 @@ const ChatInput = memo(function ChatInput({
                     </TooltipTrigger>
                     <TooltipContent>
                       <p>
-                        {isJanBrowserMCPLoading
+                        {playwrightLoading
                           ? t('common:starting')
-                          : janBrowserMCPActive
+                          : playwrightActive
                             ? t('common:browse') + t('common:activeSuffix')
                             : t('common:browse')}
                       </p>
@@ -3027,12 +3008,6 @@ const ChatInput = memo(function ChatInput({
         </div>
       )}
 
-      <JanBrowserExtensionDialog
-        open={extensionDialogOpen}
-        onOpenChange={setExtensionDialogOpen}
-        state={extensionDialogState}
-        onCancel={handleExtensionDialogCancel}
-      />
     </div>
   )
 })

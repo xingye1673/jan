@@ -1,0 +1,103 @@
+name: Jan Stable MCP Fix (Windows x64)
+
+on:
+  push:
+    branches: [stable-mcp-fix]
+    paths:
+      - '.github/workflows/build-stable-mcp-fix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    env:
+      JAN_ENGINE_REQUIRE_SIGNING: '0'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Provision Git Bash and make
+        shell: pwsh
+        run: |
+          Add-Content $env:GITHUB_PATH 'C:\Program Files\Git\cmd'
+          Add-Content $env:GITHUB_PATH 'C:\Program Files\Git\bin'
+          Add-Content $env:GITHUB_ENV "PATH=$env:PATH;C:\Program Files\Git\usr\bin"
+          if (-not (Get-Command make -ErrorAction SilentlyContinue)) {
+            choco install make -y --no-progress
+            Add-Content $env:GITHUB_PATH 'C:\ProgramData\chocolatey\bin'
+          }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Configure Yarn
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare yarn@4.5.3 --activate
+          yarn config set -H enableImmutableInstalls false
+      - name: Prepare frontend
+        shell: bash
+        run: make install-and-build
+      - name: Run upstream MCP regression tests
+        shell: bash
+        run: |
+          yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts
+      - name: Configure unsigned stable installer
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('node:fs');
+          function edit(path, fn) {
+            const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+            fn(data);
+            fs.writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
+          }
+          edit('src-tauri/tauri.conf.json', c => {
+            c.version = '0.8.8';
+            c.bundle.createUpdaterArtifacts = false;
+          });
+          edit('web-app/package.json', c => { c.version = '0.8.8'; });
+          edit('src-tauri/tauri.windows.conf.json', c => {
+            c.bundle.targets = ['nsis'];
+            delete c.bundle.windows.signCommand;
+            c.bundle.windows.nsis = {
+              ...c.bundle.windows.nsis,
+              template: 'tauri.bundle.windows.nsis.template'
+            };
+          });
+          const path = 'src-tauri/tauri.bundle.windows.nsis.template';
+          let tpl = fs.readFileSync(path, 'utf8');
+          tpl = tpl.replace(/^!define UNINSTALLERSIGNCOMMAND .*$/m, '!define UNINSTALLERSIGNCOMMAND ""');
+          for (const [key, val] of Object.entries({
+            jan_workspace: process.cwd(),
+            jan_version: '0.8.8',
+            jan_build: '0.8.8.0',
+            jan_productname: 'Jan',
+            jan_mainbinaryname: 'Jan-Desktop',
+            jan_bundleid: 'jan.ai.app'
+          })) tpl = tpl.split(key).join(val);
+          fs.writeFileSync(path, tpl);
+          '@ | node --input-type=commonjs
+      - name: Set up llama.cpp engine toolchain
+        uses: ./.github/actions/setup-engine-toolchain
+        with:
+          variant: vulkan
+      - name: Build application
+        shell: bash
+        run: make build
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Jan-0.8.8-MCP-Fix-Windows-x64-unsigned
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+      - name: Upload engine build log
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: engine-build-log
+          path: src-tauri/target/engine-build.log
+          if-no-files-found: ignore

@@ -54,8 +54,11 @@ export const WEB_SEARCH_PROVIDERS: WebSearchProviderMeta[] = [
 
 export const DEFAULT_SEARCH_PROVIDER = 'exa'
 
+// Bundled App Store icon for Doubao; no network favicon lookup needed.
 export const providerFavicon = (meta: WebSearchProviderMeta): string =>
-  `https://www.google.com/s2/favicons?domain=${meta.homepage}&sz=64`
+  meta.id === 'doubao'
+    ? new URL('../assets/doubao-search.png', import.meta.url).href
+    : `https://www.google.com/s2/favicons?domain=${meta.homepage}&sz=64`
 
 export const getProviderMeta = (id: string): WebSearchProviderMeta =>
   WEB_SEARCH_PROVIDERS.find((p) => p.id === id) ?? WEB_SEARCH_PROVIDERS[0]

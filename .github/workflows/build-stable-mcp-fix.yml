@@ -1,8 +1,8 @@
-name: Jan Stable Doubao Search (macOS arm64)
+name: Jan Stable Custom (macOS arm64)
 
 on:
   push:
-    branches: [stable-doubao-search]
+    branches: [stable-custom]
     paths:
       - '.github/workflows/build-stable-mcp-fix.yml'
   workflow_dispatch:

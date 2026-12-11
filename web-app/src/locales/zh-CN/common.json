@@ -12,8 +12,8 @@
   "modelProviders": "模型提供商",
   "localProviders": "本地",
   "remoteProviders": "远程",
-  "manageProviders": "Manage providers",
-  "hiddenProviders": "{{count}} disabled",
+  "manageProviders": "管理模型提供商",
+  "hiddenProviders": "{{count}} 个已停用",
   "interface": "外观",
   "appearance": "外观",
   "privacy": "隐私",
@@ -62,7 +62,21 @@
   "deny": "拒绝",
   "start": "开始",
   "stop": "停止",
-  "preview": "预览",
+  "preview": {
+    "loading": "正在打开…",
+    "unsupported": "无法预览此文件类型，请使用其他应用打开。",
+    "outside": "文件已不在会话工作区中。",
+    "tooLarge": "文件过大，无法预览，请使用其他应用打开。",
+    "reload": "重新加载",
+    "allowNetwork": "允许网络访问",
+    "unsandboxed": "在沙箱外运行（允许使用已保存数据和本地文件）",
+    "unresolvedRefs_one": "页面引用的 1 个文件无法在预览中加载，请在浏览器中打开。",
+    "unresolvedRefs_other": "页面引用的 {{count}} 个文件无法在预览中加载，请在浏览器中打开。",
+    "externalRefs_one": "有 1 个网络资源被拦截。启用「允许网络访问」以加载。",
+    "externalRefs_other": "有 {{count}} 个网络资源被拦截。启用「允许网络访问」以加载。",
+    "scriptErrors_one": "页面报错：{{message}}",
+    "scriptErrors_other": "页面报告 {{count}} 个错误，首个错误：{{message}}"
+  },
   "compactWidth": "紧凑宽度",
   "fullWidth": "全宽",
   "dark": "深色",
@@ -224,7 +238,21 @@
   "modelSettings": {
     "nglDisabledByFit": "Auto-fit is choosing GPU layers. Turn off Auto-fit to set this manually.",
     "title": "模型设置 - {{modelId}}",
-    "description": "配置模型设置以优化性能和行为。"
+    "description": "配置模型设置以优化性能和行为。",
+    "samplingDefaults": {
+      "title": "默认采样参数",
+      "description": "模型的默认采样设置，可被助手或单次请求的参数覆盖。"
+    },
+    "templateKwargs": {
+      "section": "对话模板选项",
+      "description": "模型对话模板支持的额外选项。以 chat_template_kwargs 随每次请求发送；保持默认值时由模板决定。",
+      "addCustom": "添加自定义选项",
+      "keyPlaceholder": "名称",
+      "valuePlaceholder": "值",
+      "add": "添加",
+      "cancel": "取消",
+      "remove": "移除"
+    }
   },
   "projects": {
     "title": "项目",
@@ -280,8 +308,21 @@
       "updateButton": "更新",
       "alreadyExists": "项目\"{{projectName}}\"已存在",
       "createSuccess": "项目\"{{projectName}}\"创建成功",
-      "renameSuccess": "项目从\"{{oldName}}\"重命名为\"{{newName}}\""
-    }
+      "renameSuccess": "项目从\"{{oldName}}\"重命名为\"{{newName}}\"",
+      "assistant": "助手",
+      "selectAssistant": "选择助手（可选）",
+      "noAssistant": "无助手",
+      "addAssistant": "添加助手",
+      "updateSuccess": "项目「{{projectName}}」已更新"
+    },
+    "selectAssistant": "选择助手",
+    "noAssistantAssigned": "此项目尚未指定助手",
+    "files": "文件",
+    "filesDescription": "添加 PDF、文档或其他文本供项目引用。",
+    "conversation": "对话",
+    "instructions": "指令",
+    "instructionsDescription": "自定义回复语气与风格",
+    "manageInstructions": "管理指令"
   },
   "dialogs": {
     "changeDataFolder": {
@@ -304,6 +345,10 @@
     },
     "messageMetadata": {
       "title": "消息元数据"
+    },
+    "deleteAllThreadsInProject": {
+      "title": "删除全部对话",
+      "description": "将删除「{{projectName}}」中的 {{count}} 条对话。此操作无法撤销。"
     }
   },
   "errorDialog": {
@@ -398,6 +443,46 @@
     "threadRemovedFromProject": {
       "title": "线程已移除",
       "description": "线程已成功从\"{{projectName}}\"中移除"
+    },
+    "openSettings": "打开设置",
+    "openLogs": "打开日志",
+    "fileUploaded": {
+      "title": "文件已处理",
+      "description": "文件已成功处理并建立索引"
+    },
+    "uploadFailed": {
+      "title": "处理失败",
+      "description": "无法处理文件",
+      "subjectThisFile": "此文件",
+      "pdfMalformedXref": "{{subject}} 的 PDF 交叉引用表损坏，无法解析。请尝试使用 PDF 阅读器重新保存（文件 → 打印 → 另存为 PDF），然后重新上传。",
+      "pdfScanned": "{{subject}} 似乎是扫描件或图片型 PDF，目前不支持 OCR，请上传文本型 PDF。",
+      "pdfEncrypted": "{{subject}} 受密码保护，请移除密码后重试。",
+      "pdfUnsupportedFeature": "{{subject}} 使用了暂不支持的 PDF 特性（例如 PostScript 颜色或着色函数），请尝试重新保存为 PDF 后上传。",
+      "pdfGeneric": "无法解析 {{subject}}，文件可能损坏或使用了不支持的 PDF 特性。",
+      "fileTooLarge": "{{subject}} 过大。{{message}}。",
+      "unsupportedType": "不支持文件类型「{{type}}」。",
+      "ioError": "无法读取 {{subject}}：{{message}}",
+      "parseGeneric": "无法解析 {{subject}}：{{message}}",
+      "fallback": "无法处理 {{subject}}。"
+    },
+    "fileDeleted": {
+      "title": "文件已删除",
+      "description": "已从项目中移除文件"
+    },
+    "deleteFailed": {
+      "title": "删除失败",
+      "description": "无法删除文件"
+    },
+    "fileAlreadyExists": {
+      "title": "文件已存在",
+      "description": "该文件已添加到项目"
+    },
+    "unsupportedFileType": {
+      "title": "不支持的文件类型",
+      "description": "不支持将 .{{extension}} 文件作为项目引用。"
+    },
+    "attachmentsDisabledInfo": {
+      "title": "附件已停用"
     }
   },
   "llamacppBusyOnExit": {
@@ -406,5 +491,116 @@
     "forceQuit": "Force quit",
     "forcing": "Force quitting…",
     "shuttingDown": "Shutting down…"
-  }
+  },
+  "htmlArtifact": {
+    "code": "代码",
+    "preview": "预览",
+    "previewStreaming": "生成完成后可预览",
+    "unresolvedAssets_one": "有 1 个资源无法加载：相对路径没有可用的 Base URL。",
+    "unresolvedAssets_other": "有 {{count}} 个资源无法加载：相对路径没有可用的 Base URL。"
+  },
+  "remote_access": "远程访问",
+  "integrations": "集成",
+  "claude_code": "Claude Code",
+  "web_search": "联网搜索",
+  "shell": "Shell",
+  "browse": "浏览器",
+  "moreControls": "更多操作",
+  "starting": "正在启动…",
+  "activeSuffix": "（已启用）",
+  "hideProvider": "隐藏提供商",
+  "showProvider": "显示提供商",
+  "home": "主页",
+  "cowork": "Cowork",
+  "newSession": "新建会话",
+  "artifacts": "产物",
+  "customize": "自定义",
+  "local": "本地",
+  "selectFolder": "选择文件夹",
+  "selectModel": "请先选择模型",
+  "commands": "命令",
+  "cmdHelp": "列出可用命令",
+  "cmdClear": "清空当前会话",
+  "cmdModels": "切换当前模型",
+  "cmdModelsHint": "输入 /models 后从列表中选择模型",
+  "cmdModelSwitched": "已切换到 {{name}}",
+  "cmdUnknown": "未知命令：{{name}}。可使用 /help",
+  "cmdBusy": "Agent 运行期间无法执行此操作",
+  "cmdCompact": "将会话上下文压缩为摘要",
+  "cmdCompacted": "已将 {{before}} 条消息压缩为 {{after}} 条",
+  "cmdNothingToCompact": "没有需要压缩的内容",
+  "cmdCompactFailed": "上下文压缩失败：{{error}}",
+  "cmdPlan": "切换计划模式（只读，Agent 仅提供方案）",
+  "cmdPlanOn": "计划模式已开启：Agent 仅读取并提出方案",
+  "cmdPlanOff": "计划模式已关闭：正常执行",
+  "cmdTodo": "打开进度面板",
+  "cmdTasks": "打开后台任务面板",
+  "cmdInit": "分析项目并编写 Skills 和记忆",
+  "cmdInitRunning": "正在初始化项目",
+  "skills": "Skills",
+  "skillsInContext": "本次运行可用的 Skills",
+  "skillsTitle": "管理 Skills",
+  "skillsScopeProject": "{{folder}} 的 Skills",
+  "skillsScopeGlobal": "所有会话可用的全局 Skills",
+  "skillsScopeMerged": "{{folder}} 的 Skills，以及所有会话共享的全局 Skills",
+  "skillOriginFolder": "项目",
+  "skillOriginGlobal": "全局",
+  "skillsEmpty": "暂无 Skills",
+  "skillsPickOrNew": "选择要编辑的 Skill，或新建一个。",
+  "skillNew": "新建 Skill",
+  "skillDelete": "删除 Skill",
+  "skillSave": "保存",
+  "skillSaved": "Skill 已保存",
+  "skillNameRequired": "必须输入 Skill 名称",
+  "skillNamePlaceholder": "skill-name",
+  "skillContentPlaceholder": "使用 Markdown 描述可复用的操作流程…",
+  "skillImport": "导入",
+  "skillReimport": "重新导入",
+  "sessions": "会话",
+  "deleteSession": "删除会话",
+  "deleteSessionTitle": "删除会话？",
+  "deleteSessionBody": "将永久删除「{{title}}」及其记录。此操作无法撤销。",
+  "searchThreads": "搜索对话…",
+  "toNavigate": "移动",
+  "toSelect": "选择",
+  "toClose": "关闭",
+  "clearRecent": "清空",
+  "dismiss": "关闭",
+  "changes": {
+    "title": "Agent 修改",
+    "empty": "Agent 新建或编辑的文件将显示在这里。",
+    "a11y": "Agent 修改：{{files}} 个文件，新增 {{additions}} 行，删除 {{deletions}} 行"
+  },
+  "modelPanel": {
+    "title": "模型设置",
+    "a11y": "打开模型设置",
+    "contextTooltip": "上下文窗口：{{value}} / {{max}} Token"
+  },
+  "coworkSlash": {
+    "skillUnavailable": "Skill「{{name}}」不可用",
+    "kind": {
+      "skill": "Skill",
+      "command": "命令",
+      "model": "模型"
+    }
+  },
+  "multimodal": "多模态",
+  "noAssistant": "无助手",
+  "settingUpJan": "正在启动应用…",
+  "registeringExtensions": "正在注册扩展…",
+  "loadingExtensions": "正在加载扩展…（{{done}}/{{total}}）",
+  "continueAiResponse": "继续生成回复",
+  "modelControls": {
+    "updateFailed": "无法更新模型设置"
+  },
+  "attachmentsIngestion": {
+    "title": "选择附件处理方式",
+    "description": "选择将文件内容直接加入对话，或通过 Embedding 建立索引。",
+    "inline": "全文注入对话",
+    "embeddings": "使用 Embedding"
+  },
+  "attachmentInjectedIndicator": "已注入对话",
+  "attachmentEmbeddedIndicator": "已建立 RAG 索引",
+  "viewInjectedContent": "查看注入内容",
+  "injectedContentTitle": "注入的文件内容"
 }

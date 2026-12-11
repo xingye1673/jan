@@ -68,6 +68,41 @@
     "selectRouterModelPlaceholder": "选择路由模型…",
     "routerModelSearchPlaceholder": "搜索模型…",
     "routerModelEmptyList": "没有可用的轻量模型。请添加更小的模型，或在「模型」中配置 API 密钥。",
-    "routerModelEmptySearch": "没有与「{{query}}」匹配的结果。"
+    "routerModelEmptySearch": "没有与「{{query}}」匹配的结果。",
+    "maxToolOutputChars": "工具输出字符上限",
+    "maxToolOutputCharsDesc": "保留在对话中的工具结果最大字符数。超出部分将被截断并标记，防止单个结果耗尽上下文。设为 0 则不限制。"
+  },
+  "auth": {
+    "label": "身份验证：",
+    "state": {
+      "notApplicable": "无需验证",
+      "staticHeader": "Authorization 请求头",
+      "authenticated": "已登录",
+      "expired": "已过期",
+      "staleResource": "凭据对应其他 URL",
+      "unauthenticated": "未登录"
+    },
+    "expiresIn": "将在 {{duration}} 后过期",
+    "authenticate": "登录",
+    "reauthenticate": "重新登录",
+    "clear": "清除授权",
+    "waiting": "等待浏览器…",
+    "openSignInPage": "打开登录页面",
+    "needsAuth": "{{serverName}} 需要身份验证",
+    "needsAuthHint": "登录此服务器以建立连接。",
+    "authorized": "已登录 {{serverName}}",
+    "authorizeFailed": "{{serverName}} 登录失败",
+    "cleared": "已清除 {{serverName}} 的凭据",
+    "nothingToClear": "{{serverName}} 没有已保存的凭据",
+    "clearFailed": "无法清除 {{serverName}} 的凭据",
+    "renew": "续期会话",
+    "expiredAgo": "已过期 {{duration}}"
+  },
+  "playwright": {
+    "installDescription": "需要在 Chromium 内核浏览器中安装微软官方 Playwright Extension。",
+    "install": "安装 Playwright Extension",
+    "enabled": "已启用 Playwright MCP",
+    "disabled": "已停用 Playwright MCP",
+    "updateFailed": "无法更新 Playwright MCP，请检查 MCP 设置。"
   }
 }

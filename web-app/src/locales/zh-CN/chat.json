@@ -9,5 +9,44 @@
   "clearHistory": "清除历史记录",
   "temporaryChat": "临时聊天",
   "temporaryChatDescription": "开始一个临时对话，不会保存到您的聊天历史记录中。",
-  "done": "Done"
+  "done": "完成",
+  "embeddings": {
+    "title": "正在处理文档",
+    "description": "正在为附件建立索引，以便检索和引用。较大的文档可能需要一些时间。"
+  },
+  "actions": {
+    "regenerate": "重新生成",
+    "askAgain": "再次提问",
+    "continue": "继续生成",
+    "remember": "记住此内容",
+    "rememberSaved": "已保存到记忆：{{name}}",
+    "rememberExists": "已存在记忆：{{name}}",
+    "rememberFailed": "无法保存到记忆"
+  },
+  "webSources": "{{count}} 个来源",
+  "reasoning": {
+    "label": "推理中…",
+    "thinking": "思考中",
+    "working": "正在处理…",
+    "showFullTimeline": "显示完整过程",
+    "showCurrentStep": "仅显示当前步骤",
+    "thoughtForAWhile": "思考了几秒",
+    "thoughtFor": "思考了 {{duration}}",
+    "workedForAWhile": "处理了几秒",
+    "workedFor": "处理了 {{duration}}"
+  },
+  "prefill": {
+    "reading": "预填充 {{percentage}}%",
+    "working": "正在处理…",
+    "loading": "正在加载模型…",
+    "loadPercentage": "正在加载{{stage}}：{{percentage}}%",
+    "model": "模型",
+    "textModel": "文本模型",
+    "encoder": "编码器",
+    "draftModel": "草稿模型",
+    "eta": "{{speed}} t/s · 约 {{eta}}",
+    "seconds": "{{seconds}} 秒",
+    "minutes": "{{minutes}} 分",
+    "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒"
+  }
 }

@@ -31,7 +31,8 @@
     "description": "您确定要删除此模型吗？此操作无法撤销。",
     "success": "模型 {{modelId}} 已被永久删除。",
     "cancel": "取消",
-    "delete": "删除"
+    "delete": "删除",
+    "removeFromJan": "从应用中移除"
   },
   "deleteProvider": {
     "title": "删除提供商",
@@ -54,9 +55,39 @@
     "warning": {
       "title": "谨慎操作",
       "description": "修改模型功能可能会影响性能和功能。错误的设置可能导致意外行为或错误。"
-    }
+    },
+    "audio": "音频",
+    "video": "视频"
   },
   "addProvider": "添加提供商",
   "addOpenAIProvider": "添加 OpenAI 提供商",
-  "enterNameForProvider": "输入提供商名称"
+  "enterNameForProvider": "输入提供商名称",
+  "limitedSupport": "此 Provider 的模型能力可能无法自动检测，请手动添加模型并配置工具调用、视觉和音频等能力。",
+  "chatModels": "对话模型",
+  "embeddingModels": "Embedding 模型",
+  "embeddingModelsDesc": "用于 RAG 和向量检索。选中的模型将作为默认 Embedding 模型。",
+  "embeddingModelDefault": "默认",
+  "embeddingModelSetDefault": "设为默认 Embedding 模型",
+  "embeddingModelIsDefault": "默认 Embedding 模型",
+  "noModelFoundRemoteDesc": "可用模型将显示在此处。点击上方刷新按钮获取模型，或点击加号手动添加。",
+  "baseUrl": {
+    "title": "Base URL",
+    "azureDescription": "Azure OpenAI 服务地址。将 YOUR-RESOURCE-NAME 替换为 Azure 资源名称。"
+  },
+  "apiKeys": {
+    "title": "API Key",
+    "description": "输入 API Key。可在高级设置中添加备用 Key，当前 Key 失败时会自动尝试下一个。",
+    "placeholder": "sk-…\nsk-…",
+    "primaryPlaceholder": "输入主 API Key",
+    "keyPlaceholder": "输入 API Key",
+    "primaryBadge": "主 Key",
+    "test": "测试 Key",
+    "testing": "正在测试…",
+    "testHint": "使用各个 Key 请求 /models 并显示状态。",
+    "advanced": "高级设置",
+    "hideAdvanced": "收起高级设置",
+    "oneKeyHint": "可在高级设置中配置备用 Key。",
+    "addKey": "添加 Key",
+    "removeKey": "移除 Key"
+  }
 }

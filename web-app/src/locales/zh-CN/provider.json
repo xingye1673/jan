@@ -1,5 +1,20 @@
 {
   "addProvider": "添加提供商",
   "addOpenAIProvider": "添加 OpenAI 提供商",
-  "enterNameForProvider": "输入提供商名称"
+  "enterNameForProvider": "输入提供商名称",
+  "apiTypeLabel": "API 格式",
+  "apiTypeOpenAI": "OpenAI-compatible",
+  "apiTypeAnthropic": "Anthropic-compatible",
+  "baseUrlLabel": "Base URL",
+  "baseUrlPlaceholder": "https://your-endpoint/v1",
+  "baseUrlPlaceholderAnthropic": "https://api.anthropic.com/v1",
+  "apiKeyLabel": "API Key",
+  "apiKeyPlaceholder": "输入 API Key",
+  "invalidBaseUrl": "Base URL 必须是有效的 HTTP 或 HTTPS 地址",
+  "globalSettings": "全局设置",
+  "stripReasoning": "从上下文移除思考内容",
+  "stripReasoningDesc": "重新发送历史消息时移除之前的思考内容。这样可以改善 KV Cache 复用，但部分模型建议保留思考内容以增强多轮推理能力。",
+  "providerAlreadyExists": "已存在名为 {{name}} 的 Provider。",
+  "promptProgress": "预填充进度",
+  "modelCount": "{{count}} 个模型"
 }

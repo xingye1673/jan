@@ -9,5 +9,8 @@
   "downloadingDescription": "请等待我们下载模型。这可能需要几分钟。",
   "orDivider": "或",
   "localModel": "设置本地模型",
-  "remoteProvider": "设置远程提供商"
+  "remoteProvider": "设置远程提供商",
+  "externalProviderTitle": "连接模型提供商",
+  "externalProviderDescription": "连接 oMLX、OpenAI-compatible 服务或云端模型提供商，即可开始对话。",
+  "configureProvider": "配置模型提供商"
 }

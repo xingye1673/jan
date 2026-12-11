@@ -1,10 +1,5 @@
 import { useModelProvider } from '@/hooks/useModelProvider'
 
-import { useAppUpdater } from '@/hooks/useAppUpdater'
-import {
-  useGeneralSetting,
-  HUGGINGFACE_TOKEN_SECRET_KEY,
-} from '@/hooks/useGeneralSetting'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import { useEffect, useRef } from 'react'
 import { useMCPServers, DEFAULT_MCP_SETTINGS } from '@/hooks/useMCPServers'
@@ -13,11 +8,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
 import { useThreads } from '@/hooks/useThreads'
 import { ExtensionManager } from '@/lib/extension'
-import { useLocalApiServer } from '@/hooks/useLocalApiServer'
-import { useAppState } from '@/hooks/useAppState'
 import { AppEvent, events } from '@janhq/core'
 import { SystemEvent } from '@/types/events'
-import { isDev } from '@/lib/utils'
 import { sweepThreadWorkspaces } from '@/lib/agentTools'
 import { invoke } from '@tauri-apps/api/core'
 import { providerHasRemoteApiKeys, providerRemoteApiKeyChain } from '@/lib/provider-api-keys'
@@ -144,45 +136,8 @@ const syncRemoteProviders = () => {
   registeredProviderNames = currentActive
 }
 
-// MLX honors only these samplers; map Jan's setting keys to MLX request-body
-// keys (note repeat_penalty → repetition_penalty). llamacpp uses the router
-// preset and remote providers are intentionally excluded.
-const MLX_SAMPLING_KEY_MAP: Record<string, string> = {
-  temperature: 'temperature',
-  top_p: 'top_p',
-  repeat_penalty: 'repetition_penalty',
-}
-
-// Push per-model MLX sampling defaults to the API server so external clients
-// that omit these params inherit the GUI-configured values (overridable
-// per-request). Replaces the whole map, so an empty push clears stale entries.
-const syncModelParamDefaults = () => {
-  const providers = useModelProvider.getState().providers
-  const defaults: Record<string, Record<string, number>> = {}
-
-  for (const provider of providers) {
-    if (provider.provider !== 'mlx' || !provider.active) continue
-    for (const model of provider.models) {
-      const out: Record<string, number> = {}
-      for (const [janKey, mlxKey] of Object.entries(MLX_SAMPLING_KEY_MAP)) {
-        const v = model.settings?.[janKey]?.controller_props?.value
-        if (typeof v === 'number' && Number.isFinite(v)) out[mlxKey] = v
-      }
-      if (Object.keys(out).length > 0) defaults[model.id] = out
-    }
-  }
-
-  invoke('set_model_param_defaults', { defaults }).catch((e) =>
-    console.error('Failed to sync model param defaults:', e)
-  )
-}
-
 export function DataProvider() {
-  const { setProviders, getProviderByName } =
-    useModelProvider()
-
-  const { checkForUpdate } = useAppUpdater()
-  const autoUpdateCheck = useGeneralSetting((s) => s.autoUpdateCheck)
+  const { setProviders } = useModelProvider()
   const { setServers, setSettings } = useMCPServers()
   const { setAssistants } = useAssistant()
   const { setThreads } = useThreads()
@@ -192,25 +147,6 @@ export function DataProvider() {
   const sweptWorkspaces = useRef(false)
   const navigate = useNavigate()
   const serviceHub = useServiceHub()
-
-  // Local API Server hooks
-  const {
-    enableOnStartup,
-    serverHost,
-    serverPort,
-    setServerPort,
-    apiPrefix,
-    apiKey,
-    trustedHosts,
-    corsEnabled,
-    verboseLogs,
-    proxyTimeout,
-    lastServerModels,
-    setLastServerModels,
-    defaultModelLocalApiServer,
-    runInBackground,
-  } = useLocalApiServer()
-  const setServerStatus = useAppState((state) => state.setServerStatus)
 
   useEffect(() => {
     console.log('Initializing DataProvider...')
@@ -226,15 +162,6 @@ export function DataProvider() {
         }
       })
     })
-    // Re-seed the Hugging Face token from the keyring (no longer persisted to
-    // settings storage) into the store + download extension for this session.
-    invoke<string | null>('get_secret', {
-      key: HUGGINGFACE_TOKEN_SECRET_KEY,
-    })
-      .then((token) => {
-        if (token) useGeneralSetting.getState().setHuggingfaceToken(token)
-      })
-      .catch(() => {})
     serviceHub
       .mcp()
       .getMCPConfig()
@@ -351,39 +278,7 @@ export function DataProvider() {
   const providers = useModelProvider((s) => s.providers)
   useEffect(() => {
     syncRemoteProviders()
-    syncModelParamDefaults()
   }, [providers])
-
-  // Check for app updates - initial check and periodic interval
-  useEffect(() => {
-    // Only check for updates if the auto updater is not disabled
-    // App might be distributed via other package managers
-    // or methods that handle updates differently
-    if (isDev() || !autoUpdateCheck) {
-      return
-    }
-
-    // Defer the initial check until the browser is idle (after first paint) so
-    // the network round-trip and any resulting dialog don't compete with the
-    // initial render.
-    const hasRic = typeof window.requestIdleCallback === 'function'
-    const idleHandle = hasRic
-      ? window.requestIdleCallback(() => checkForUpdate(), { timeout: 3000 })
-      : window.setTimeout(() => checkForUpdate(), 0)
-
-    // Set up periodic update checks (singleton - only runs in DataProvider)
-    const intervalId = setInterval(() => {
-      console.log('Periodic update check triggered')
-      checkForUpdate()
-    }, Number(UPDATE_CHECK_INTERVAL_MS))
-
-    // Cleanup interval on unmount
-    return () => {
-      if (hasRic) window.cancelIdleCallback(idleHandle as number)
-      else window.clearTimeout(idleHandle as number)
-      clearInterval(intervalId)
-    }
-  }, [checkForUpdate, autoUpdateCheck])
 
   useEffect(() => {
     const handler = () => {
@@ -391,7 +286,6 @@ export function DataProvider() {
         setProviders(fetched)
         await applyKeyringKeys()
         syncRemoteProviders()
-        syncModelParamDefaults()
       })
     }
     events.on(AppEvent.onModelImported, handler)
@@ -399,92 +293,6 @@ export function DataProvider() {
       events.off(AppEvent.onModelImported, handler)
     }
   }, [serviceHub, setProviders])
-
-  // Keep the backend's hide-to-tray-on-close flag in sync with the setting
-  useEffect(() => {
-    serviceHub
-      .app()
-      .setServerRunInBackground(runInBackground)
-      .catch((error) =>
-        console.error('Failed to sync run-in-background setting:', error)
-      )
-  }, [serviceHub, runInBackground])
-
-  // Auto-start Local API Server on app startup if enabled
-  useEffect(() => {
-    if (enableOnStartup) {
-      // Check if server is already running
-      serviceHub
-        .app()
-        .getServerStatus()
-        .then(async (isRunning) => {
-          if (isRunning) {
-            console.log('Local API Server is already running')
-            setServerStatus('running')
-            return
-          }
-
-          setServerStatus('pending')
-
-          // Start model(s): prefer user-configured default, fall back to last session's models
-          const modelsToStart = (() => {
-            if (defaultModelLocalApiServer) {
-              return [defaultModelLocalApiServer]
-            }
-            return lastServerModels
-          })()
-
-          if (modelsToStart.length > 0) {
-            await Promise.allSettled(
-              modelsToStart.map(async ({ model, provider: providerName }) => {
-                const provider = getProviderByName(providerName)
-                if (!provider) return
-                try {
-                  await serviceHub.models().startModel(provider, model, true)
-                  console.log(`Auto-started server model: ${model}`)
-                } catch (err) {
-                  console.warn(`Failed to auto-start server model ${model}:`, err)
-                }
-              })
-            )
-          }
-
-          return window.core?.api
-            ?.startServer({
-              host: serverHost,
-              port: serverPort,
-              prefix: apiPrefix,
-              apiKey,
-              trustedHosts,
-              isCorsEnabled: corsEnabled,
-              isVerboseEnabled: verboseLogs,
-              proxyTimeout: proxyTimeout,
-            })
-            .then(async (actualPort: number) => {
-              // Store the actual port that was assigned (important for mobile with port 0)
-              if (actualPort && actualPort !== serverPort) {
-                setServerPort(actualPort)
-              }
-              setServerStatus('running')
-              // Persist whichever models are actually running so next startup can restore them
-              const activeModels = await serviceHub.models().getActiveModels().catch(() => [] as string[])
-              if (activeModels.length > 0) {
-                const allProviders = useModelProvider.getState().providers
-                const serverModels = activeModels.flatMap((id) => {
-                  const p = allProviders.find((p) => p?.models?.some((m: { id: string }) => m.id === id))
-                  return p ? [{ model: id, provider: p.provider }] : []
-                })
-                if (serverModels.length > 0) setLastServerModels(serverModels)
-              }
-            })
-        })
-        .catch((error: unknown) => {
-          console.error('Failed to start Local API Server on startup:', error)
-          setServerStatus('stopped')
-        })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceHub])
 
   const handleDeepLink = (urls: string[] | null) => {
     if (!urls) return
@@ -497,14 +305,7 @@ export function DataProvider() {
       if (params.length < 3) return undefined
       // const action = params[0]
       // const provider = params[1]
-      const resource = params.slice(1).join('/')
-      // return { action, provider, resource }
-      navigate({
-        to: route.hub.model,
-        search: {
-          repo: resource,
-        },
-      })
+      navigate({ to: route.settings.model_providers })
     }
   }
 

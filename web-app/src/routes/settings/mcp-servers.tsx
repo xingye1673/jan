@@ -764,16 +764,16 @@ function MCPServersDesktop() {
                               {key === 'playwright' && config.official && (
                                 <div className="mt-2 text-xs text-muted-foreground pt-2">
                                   <p className="mb-1">
-                                    Requires Playwright MCP Bridge extension to be installed
+                                    Requires the Microsoft Playwright Extension to be installed
                                     in your Chrome-based browser.
                                   </p>
                                   <a
-                                    href="https://github.com/microsoft/playwright-mcp/tree/main/extension"
+                                    href="https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-500 hover:underline"
                                   >
-                                    Install Extension →
+                                    Install Playwright Extension →
                                   </a>
                                 </div>
                               )}

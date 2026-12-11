@@ -186,6 +186,26 @@ describe('ModelFactory', () => {
       expect(model.type).toBe('openai-compatible')
     })
 
+    it.each([
+      ['oMLX', undefined, true],
+      ['oMLX', false, false],
+      ['custom', true, true],
+      ['custom', undefined, false],
+    ] as const)('configures progress for %s with opt-in %s', async (name, optIn, enabled) => {
+      const provider = {
+        provider: name,
+        api_key: 'test-api-key',
+        base_url: 'http://127.0.0.1:8000/v1',
+        models: [],
+        settings: [],
+        active: true,
+        supports_prompt_progress: optIn,
+      }
+      await ModelFactory.createModel('test-model', provider)
+      const config = mockedCreateOpenAICompatible.mock.calls.at(-1)?.[0]
+      expect(Boolean(config?.metadataExtractor)).toBe(enabled)
+    })
+
     it('should handle custom headers for OpenAI-compatible providers', async () => {
       const provider: ProviderObject = {
         provider: 'custom',
@@ -337,7 +357,8 @@ describe('createCustomFetch — max_tokens coercion', () => {
   async function captureSentBody(
     parameters: Record<string, unknown>,
     keepLlamacppOnly: boolean,
-    bodyIn: Record<string, unknown>
+    bodyIn: Record<string, unknown>,
+    requestPromptProgress = false
   ): Promise<Record<string, unknown>> {
     const seen: { body?: string } = {}
     const baseFetch: typeof globalThis.fetch = (async (
@@ -347,7 +368,7 @@ describe('createCustomFetch — max_tokens coercion', () => {
       seen.body = typeof init?.body === 'string' ? init.body : ''
       return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
     }) as typeof globalThis.fetch
-    const wrapped = createCustomFetch(baseFetch, parameters, keepLlamacppOnly)
+    const wrapped = createCustomFetch(baseFetch, parameters, keepLlamacppOnly, undefined, false, requestPromptProgress)
     await wrapped('http://test/v1/chat/completions', {
       method: 'POST',
       body: JSON.stringify(bodyIn),
@@ -369,6 +390,16 @@ describe('createCustomFetch — max_tokens coercion', () => {
     const sent = await captureSentBody({}, true, { stream: true })
     expect(sent.timings_per_token).toBe(true)
     expect(sent.return_progress).toBe(true)
+  })
+
+  it('requests compatible prompt progress without llama.cpp-specific parameters', async () => {
+    const sent = await captureSentBody({}, false, { stream: true, max_tokens: 0 }, true)
+    expect(sent.return_progress).toBe(true)
+    expect(sent.timings_per_token).toBeUndefined()
+    expect(sent.cache_prompt).toBeUndefined()
+    expect(sent.max_tokens).toBe(0)
+    expect((await captureSentBody({}, false, { stream: false }, true)).return_progress).toBeUndefined()
+    expect((await captureSentBody({}, false, { stream: true })).return_progress).toBeUndefined()
   })
 
   it('does not set timings_per_token when not streaming', async () => {

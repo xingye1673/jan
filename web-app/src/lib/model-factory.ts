@@ -78,6 +78,7 @@ import {
   isModelLevelRejected,
   getMutualExclusionDrops,
   getProviderApiType,
+  supportsCompatiblePromptProgress,
 } from '@/lib/providerCaps'
 import { engineFailure } from '@/lib/engineError'
 import { i18n } from '@/i18n/react-i18next-compat'
@@ -438,7 +439,8 @@ export function createCustomFetch(
   parameters: Record<string, unknown>,
   keepLlamacppOnly = false,
   onLlamacppServerError?: () => void,
-  filterNamedSseEvents = false
+  filterNamedSseEvents = false,
+  requestPromptProgress = false
 ): typeof globalThis.fetch {
   // Params entered via a text input arrive as strings (see InputControl).
   // Providers reject a string where a number is required, so coerce back to a
@@ -497,8 +499,10 @@ export function createCustomFetch(
       merged.cache_prompt = true
       reconcileConstraintParams(merged)
     }
-    if (keepLlamacppOnly && merged.stream === true) {
+    if ((keepLlamacppOnly || requestPromptProgress) && merged.stream === true) {
       merged.return_progress = true
+    }
+    if (keepLlamacppOnly && merged.stream === true) {
       // Requests per-chunk timings so the token counter can update live
       // during generation instead of only once the stream finishes.
       merged.timings_per_token = true
@@ -834,14 +838,16 @@ function createApiKeyRotatingFetch(
   apiKeys: string[],
   parameters: Record<string, unknown>,
   headerMode: ApiKeyHeaderMode,
-  filterNamedSseEvents = false
+  filterNamedSseEvents = false,
+  requestPromptProgress = false
 ): typeof globalThis.fetch {
   const inner = createCustomFetch(
     baseFetch,
     parameters,
     false,
     undefined,
-    filterNamedSseEvents
+    filterNamedSseEvents,
+    requestPromptProgress
   )
   if (apiKeys.length <= 1) {
     return inner
@@ -1418,6 +1424,7 @@ export class ModelFactory {
       headers['Authorization'] = `Bearer ${keyChain[0]}`
     }
 
+    const requestPromptProgress = supportsCompatiblePromptProgress(provider)
     let fetchImpl: typeof globalThis.fetch =
       keyChain.length > 1
         ? createApiKeyRotatingFetch(
@@ -1425,9 +1432,12 @@ export class ModelFactory {
             keyChain,
             parameters,
             'authorization-bearer',
-            true
+            true,
+            requestPromptProgress
           )
-        : createCustomFetch(getRuntimeFetch(), parameters, false, undefined, true)
+        : createCustomFetch(
+            getRuntimeFetch(), parameters, false, undefined, true, requestPromptProgress
+          )
 
     // Groq's API rejects assistant `reasoning` fields, so it always strips
     // regardless of the toggle; other providers honor the global setting.
@@ -1441,6 +1451,7 @@ export class ModelFactory {
       headers,
       includeUsage: true,
       fetch: fetchImpl,
+      ...(requestPromptProgress ? { metadataExtractor: providerMetadataExtractor } : {}),
     })
 
     const model = openAICompatible.languageModel(modelId)

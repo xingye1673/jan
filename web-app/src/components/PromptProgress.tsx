@@ -48,7 +48,7 @@ export function PromptProgress({
 
   const percentage =
     promptProgress && promptProgress.total > 0
-      ? Math.round((promptProgress.processed / promptProgress.total) * 100)
+      ? Math.max(0, Math.min(100, Math.floor((promptProgress.processed / promptProgress.total) * 100)))
       : 0
 
   const showReading =
@@ -94,21 +94,22 @@ export function PromptProgress({
   return (
     <div
       className={cn(
-        'inline-flex flex-col gap-2 rounded-lg border border-border/40 bg-muted/30 px-3 py-2',
-        sized && 'min-w-56'
+        'inline-flex flex-col gap-1.5',
+        sized && 'w-72 max-w-full',
+        loadingModel && 'rounded-lg border border-border/40 bg-muted/30 px-3 py-2'
       )}
     >
       <div className="flex items-center gap-2 text-sm">
         <Loader className="animate-spin w-3.5 h-3.5 text-primary shrink-0" />
-        <span className="font-medium text-foreground">{label}</span>
+        <span className="font-medium text-foreground shrink-0">{label}</span>
+        {detail && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+            {detail}
+          </span>
+        )}
       </div>
       {showReading && !loadingModel && (
         <Progress value={percentage} className="h-1 bg-secondary/60" />
-      )}
-      {detail && (
-        <div className="text-xs text-muted-foreground tabular-nums">
-          {detail}
-        </div>
       )}
     </div>
   )
@@ -130,28 +131,15 @@ function describeLoadStage(stage: string | undefined): string | undefined {
 function buildDetail(progress: {
   processed: number
   total: number
+  cache: number
   time_ms: number
-}): string {
-  const parts = [
-    `${formatTokens(progress.processed)} / ${formatTokens(progress.total)} tokens`,
-  ]
-
-  // Extrapolate remaining time from the processing rate so far.
-  if (progress.time_ms > 0 && progress.processed > 0) {
-    const remaining = progress.total - progress.processed
-    const etaMs = (progress.time_ms / progress.processed) * remaining
-    if (remaining > 0) parts.push(`~${formatEta(etaMs)} left`)
-  }
-
-  return parts.join(' · ')
-}
-
-function formatTokens(n: number): string {
-  if (n >= 1000) {
-    const k = n / 1000
-    return `${k >= 10 ? Math.round(k) : k.toFixed(1)}k`
-  }
-  return `${n}`
+}): string | undefined {
+  const fresh = progress.processed - Math.max(0, progress.cache)
+  const remaining = progress.total - progress.processed
+  if (progress.time_ms <= 0 || fresh <= 0 || remaining <= 0) return undefined
+  const tps = fresh * 1000 / progress.time_ms
+  if (!Number.isFinite(tps) || tps <= 0) return undefined
+  return `${Math.round(tps).toLocaleString()} t/s · ~${formatEta(remaining / tps * 1000)} left`
 }
 
 function formatEta(ms: number): string {

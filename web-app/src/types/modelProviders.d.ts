@@ -75,6 +75,8 @@ type ProviderObject = {
   custom_header?: ProviderCustomHeader[] | null
   /** Wire format of the provider's HTTP API. Missing = 'openai' (default). */
   api_type?: ProviderApiType
+  /** Opt in to llama.cpp-compatible SSE prompt progress on external providers. */
+  supports_prompt_progress?: boolean
 }
 
 /**

@@ -6,6 +6,7 @@ import { useModelProvider } from '@/hooks/useModelProvider'
 import { cn, getProviderTitle, getModelDisplayName, isLocalProvider } from '@/lib/utils'
 import { createFileRoute, Link, useParams } from '@tanstack/react-router'
 import { useTranslation } from '@/i18n/react-i18next-compat'
+import { supportsCompatiblePromptProgress } from '@/lib/providerCaps'
 import Capabilities from '@/containers/Capabilities'
 import { DynamicControllerSetting } from '@/containers/dynamicControllerSetting'
 import { RenderMarkdown } from '@/containers/RenderMarkdown'
@@ -649,6 +650,20 @@ function ProviderDetail() {
                   </span>
                 </div>
               )}
+
+            {provider && !isLocalProvider(provider.provider) && !isPredefinedProvider &&
+              provider.api_type !== 'anthropic' && (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-main-view-fg/10 px-3 py-2">
+                <label htmlFor="prompt-progress-toggle" className="text-sm">
+                  {t('provider:promptProgress', { defaultValue: 'Prefill progress' })}
+                </label>
+                <Switch
+                  id="prompt-progress-toggle"
+                  checked={supportsCompatiblePromptProgress(provider)}
+                  onCheckedChange={(checked) => updateProvider(providerName, { supports_prompt_progress: checked })}
+                />
+              </div>
+            )}
 
             {isLlamacpp && <LlamacppEngineInfo />}
 

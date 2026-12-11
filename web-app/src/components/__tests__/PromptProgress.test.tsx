@@ -36,7 +36,7 @@ describe('PromptProgress', () => {
     expect(screen.getByText('Reading: 50%')).toBeInTheDocument()
   })
 
-  it('should show token counts and ETA while reading', () => {
+  it('should show prefill speed and ETA while reading', () => {
     const mockProgress = {
       cache: 0,
       processed: 1200,
@@ -53,8 +53,31 @@ describe('PromptProgress', () => {
     expect(screen.getByText('Reading: 46%')).toBeInTheDocument()
     // 1200/2600 tokens, ETA = (3000/1200)*1400 = 3500ms -> 4s
     expect(
-      screen.getByText('1.2k / 2.6k tokens · ~4s left')
+      screen.getByText('400 t/s · ~4s left')
     ).toBeInTheDocument()
+  })
+
+  it('excludes cached tokens from prefill speed and ETA', () => {
+    mockUseAppState.mockImplementation((selector) =>
+      selector({
+        promptProgress: { cache: 800, processed: 1200, time_ms: 2000, total: 2600 },
+        loadingModel: false,
+      })
+    )
+    render(<PromptProgress />)
+    expect(screen.getByText('200 t/s · ~7s left')).toBeInTheDocument()
+  })
+
+  it('does not estimate speed when only cached tokens have been processed', () => {
+    mockUseAppState.mockImplementation((selector) =>
+      selector({
+        promptProgress: { cache: 800, processed: 800, time_ms: 10, total: 2600 },
+        loadingModel: false,
+      })
+    )
+    render(<PromptProgress />)
+    expect(screen.queryByText(/t\/s/)).toBeNull()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
   })
 
   it('should show load percentage while loading model', () => {

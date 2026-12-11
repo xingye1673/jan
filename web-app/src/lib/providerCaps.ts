@@ -321,3 +321,8 @@ export function paramsForProviders(
   }
   return entries
 }
+
+/** oMLX implements llama.cpp's return_progress protocol. Other compatible servers opt in. */
+export function supportsCompatiblePromptProgress(provider: ProviderObject): boolean {
+  return provider.supports_prompt_progress ?? /^omlx(?:$|[\s_-])/i.test(provider.provider.trim())
+}

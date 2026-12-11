@@ -19,6 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
 
+      - name: Enable Yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@4.5.3 --activate
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 20
@@ -32,10 +37,7 @@ jobs:
           targets: aarch64-apple-darwin
 
       - name: Configure Yarn
-        run: |
-          corepack enable
-          corepack prepare yarn@4.5.3 --activate
-          yarn config set -H enableImmutableInstalls false
+        run: yarn config set -H enableImmutableInstalls false
 
       - name: Prepare frontend
         run: make install-and-build

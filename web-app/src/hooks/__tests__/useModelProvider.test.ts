@@ -186,7 +186,7 @@ describe('useModelProvider - displayName functionality', () => {
 
     // Test that basic provider operations work
     expect(result.current.providers).toEqual([])
-    expect(result.current.selectedProvider).toBe('llamacpp')
+    expect(result.current.selectedProvider).toBe('')
     expect(result.current.selectedModel).toBeNull()
 
     // Test addProvider functionality

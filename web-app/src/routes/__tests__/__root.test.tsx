@@ -169,7 +169,8 @@ describe('__root route', () => {
     expect(screen.getByTestId('attach-ingest')).toBeInTheDocument()
     expect(screen.getByTestId('error-dialog')).toBeInTheDocument()
     expect(screen.getByTestId('oocp')).toBeInTheDocument()
-    expect(screen.getByTestId('app-updater')).toBeInTheDocument()
+    expect(screen.queryByTestId('app-updater')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('analytic-provider')).not.toBeInTheDocument()
   })
 
   // Mounted here rather than beside the download popover, which is absent on
@@ -179,10 +180,10 @@ describe('__root route', () => {
     expect(screen.getByTestId('download-events')).toBeInTheDocument()
   })
 
-  it('renders PromptAnalytic when productAnalyticPrompt is true', () => {
+  it('never mounts the analytics prompt even with a saved opt-in', () => {
     h.productAnalyticPrompt = true
     renderComponent()
-    expect(screen.getByTestId('prompt-analytic')).toBeInTheDocument()
+    expect(screen.queryByTestId('prompt-analytic')).not.toBeInTheDocument()
   })
 
   // The setup screen is the single onboarding surface; this would otherwise

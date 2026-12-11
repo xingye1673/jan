@@ -202,7 +202,7 @@ describe('ModelFactory', () => {
         supports_prompt_progress: optIn,
       }
       await ModelFactory.createModel('test-model', provider)
-      const config = mockedCreateOpenAICompatible.mock.calls.at(-1)?.[0]
+      const config = mockedCreateOpenAICompatible.mock.calls[mockedCreateOpenAICompatible.mock.calls.length - 1]?.[0]
       expect(Boolean(config?.metadataExtractor)).toBe(enabled)
     })
 

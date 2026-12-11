@@ -144,7 +144,7 @@ vi.mock('@/types/events', () => ({
 }))
 
 vi.mock('@/constants/routes', () => ({
-  route: { hub: { model: '/hub/model' } },
+  route: { settings: { model_providers: '/settings/providers' } },
 }))
 
 // Override serviceHub per-test needs. We extend the global setup's mock.
@@ -468,21 +468,15 @@ describe('DataProvider', () => {
     expect(h.checkForUpdate).not.toHaveBeenCalled()
   })
 
-  it('defers initial update check off mount and schedules periodic checks outside dev', async () => {
+  it('never schedules official update checks', async () => {
     vi.useFakeTimers()
-    h.isDev.mockReturnValue(false)
-    render(<DataProvider />)
-    // Initial check is deferred to idle (setTimeout fallback in jsdom), not on mount
-    expect(h.checkForUpdate).not.toHaveBeenCalled()
-    await act(async () => {
-      vi.advanceTimersByTime(1)
-    })
-    expect(h.checkForUpdate).toHaveBeenCalledTimes(1)
-    await act(async () => {
-      vi.advanceTimersByTime(60_000)
-    })
-    expect(h.checkForUpdate).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
+    try {
+      render(<DataProvider />)
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      expect(h.checkForUpdate).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not start server on mount when enableOnStartup is false', async () => {
@@ -494,61 +488,21 @@ describe('DataProvider', () => {
     expect(hubState.startServer).not.toHaveBeenCalled()
   })
 
-  it('short-circuits when server is already running', async () => {
+  it('does not start the retired API server even with a saved startup setting', async () => {
     h.localApi.enableOnStartup = true
-    hubState.getServerStatus.mockResolvedValue(true)
     render(<DataProvider />)
-    await waitFor(() => {
-      expect(h.setServerStatus).toHaveBeenCalledWith('running')
-    })
+    await act(async () => { await Promise.resolve() })
     expect(hubState.startServer).not.toHaveBeenCalled()
+    expect(hubState.startModel).not.toHaveBeenCalled()
   })
 
-  it('starts default model and local API server when enabled', async () => {
-    h.localApi.enableOnStartup = true
-    h.localApi.defaultModelLocalApiServer = { model: 'm1', provider: 'openai' }
-    h.getProviderByName.mockReturnValue({ provider: 'openai' })
-    hubState.getServerStatus.mockResolvedValue(false)
-    hubState.startServer.mockResolvedValue(2000)
-    hubState.getActiveModels.mockResolvedValue(['m1'])
-    h.providers = [{ provider: 'openai', models: [{ id: 'm1' }] }]
-
-    render(<DataProvider />)
-
-    await waitFor(() => {
-      expect(h.setServerStatus).toHaveBeenCalledWith('pending')
-      expect(hubState.startModel).toHaveBeenCalled()
-      expect(hubState.startServer).toHaveBeenCalled()
-    })
-
-    await waitFor(() => {
-      expect(h.setServerPort).toHaveBeenCalledWith(2000)
-      expect(h.setServerStatus).toHaveBeenCalledWith('running')
-      expect(h.setLastServerModels).toHaveBeenCalledWith([
-        { model: 'm1', provider: 'openai' },
-      ])
-    })
-  })
-
-  it('sets server status to stopped on startup failure', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
-    h.localApi.enableOnStartup = true
-    hubState.getServerStatus.mockRejectedValue(new Error('fail'))
-    render(<DataProvider />)
-    await waitFor(() => {
-      expect(h.setServerStatus).toHaveBeenCalledWith('stopped')
-    })
-    err.mockRestore()
-  })
-
-  it('navigates to hub model route when handling a valid deep link', async () => {
+  it('navigates to provider settings when handling a valid deep link', async () => {
     const deeplinkUrl = 'jan://host/action/owner/repo'
     hubState.deeplinkGetCurrent.mockResolvedValue([deeplinkUrl])
     render(<DataProvider />)
     await waitFor(() => {
       expect(h.navigate).toHaveBeenCalledWith({
-        to: '/hub/model',
-        search: { repo: 'owner/repo' },
+        to: '/settings/providers',
       })
     })
   })

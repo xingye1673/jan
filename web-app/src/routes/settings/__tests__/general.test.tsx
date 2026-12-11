@@ -342,15 +342,12 @@ describe('General Settings Route', () => {
   //   expect(screen.getByTestId('language-switcher')).toBeInTheDocument()
   // })
 
-  it('should render huggingface token input', async () => {
+  it('does not expose official updates or model download credentials', async () => {
     const Component = GeneralRoute.component as React.ComponentType
-    await act(async () => {
-      render(<Component />)
-    })
-
-    const input = screen.getByTestId('input')
-    expect(input).toBeInTheDocument()
-    expect(input).toHaveValue('test-token')
+    await act(async () => { render(<Component />) })
+    expect(screen.queryByTestId('input')).not.toBeInTheDocument()
+    expect(screen.queryByText('settings:general.checkForUpdates')).not.toBeInTheDocument()
+    expect(mockCheckForUpdate).not.toHaveBeenCalled()
   })
 
   it('should handle spell check toggle', async () => {
@@ -367,43 +364,6 @@ describe('General Settings Route', () => {
       fireEvent.click(switches[0])
     })
     expect(switches[0]).toBeInTheDocument()
-  })
-
-  it('should handle huggingface token change', async () => {
-    const Component = GeneralRoute.component as React.ComponentType
-    await act(async () => {
-      render(<Component />)
-    })
-
-    const input = screen.getByTestId('input')
-    expect(input).toBeInTheDocument()
-
-    // Test that input is interactive
-    await act(async () => {
-      fireEvent.change(input, { target: { value: 'new-token' } })
-    })
-    expect(input).toBeInTheDocument()
-  })
-
-  it('should handle check for updates', async () => {
-    const Component = GeneralRoute.component as React.ComponentType
-    await act(async () => {
-      render(<Component />)
-    })
-
-    const buttons = screen.getAllByTestId('button')
-    const checkUpdateButton = buttons.find((button) =>
-      button.textContent?.includes('checkForUpdates')
-    )
-
-    if (checkUpdateButton) {
-      expect(checkUpdateButton).toBeInTheDocument()
-      await act(async () => {
-        fireEvent.click(checkUpdateButton)
-      })
-      // Test that button is interactive
-      expect(checkUpdateButton).toBeInTheDocument()
-    }
   })
 
   it('should handle data folder display', async () => {
@@ -437,17 +397,6 @@ describe('General Settings Route', () => {
     expect(screen.getByTestId('dialog')).toBeInTheDocument()
     expect(screen.getByTestId('dialog-trigger')).toBeInTheDocument()
     expect(screen.getByTestId('dialog-content')).toBeInTheDocument()
-  })
-
-  it('should render external links', async () => {
-    const Component = GeneralRoute.component as React.ComponentType
-    await act(async () => {
-      render(<Component />)
-    })
-
-    // Check for external links
-    const links = screen.getAllByRole('link')
-    expect(links.length).toBeGreaterThan(0)
   })
 
   it('should handle logs window opening', async () => {
@@ -506,41 +455,4 @@ describe('General Settings Route', () => {
     ).toBeInTheDocument()
   })
 
-  it('should disable check for updates button when checking', async () => {
-    // Create a promise that we can control
-    let resolveUpdate: (value: any) => void
-    const updatePromise = new Promise((resolve) => {
-      resolveUpdate = resolve
-    })
-    mockCheckForUpdate.mockReturnValue(updatePromise)
-
-    const Component = GeneralRoute.component as React.ComponentType
-    await act(async () => {
-      render(<Component />)
-    })
-
-    const buttons = screen.getAllByTestId('button')
-    const checkUpdateButton = buttons.find((button) =>
-      button.textContent?.includes('checkForUpdates')
-    )
-
-    if (checkUpdateButton) {
-      // Click the button but don't await it yet
-      act(() => {
-        fireEvent.click(checkUpdateButton)
-      })
-
-      // Now the button should be disabled while checking
-      expect(checkUpdateButton).toBeDisabled()
-
-      // Resolve the promise to finish the update check
-      await act(async () => {
-        resolveUpdate!(null)
-        await updatePromise
-      })
-
-      // Button should be enabled again
-      expect(checkUpdateButton).not.toBeDisabled()
-    }
-  })
 })

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { PromptProgress } from '../PromptProgress'
 import { useAppState } from '@/hooks/useAppState'
+import { TranslationContext } from '@/i18n/context'
+import i18n from '@/i18n/setup'
 
 // Mock the useAppState hook
 vi.mock('@/hooks/useAppState', () => ({
@@ -13,10 +15,12 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 const mockUseAppState = useAppState as ReturnType<typeof vi.fn>
+const renderProgress = () => render(<TranslationContext.Provider value={{ t: i18n.t, i18n }}><PromptProgress /></TranslationContext.Provider>)
 
 describe('PromptProgress', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    i18n.changeLanguage('en')
   })
 
   it('should calculate percentage correctly', () => {
@@ -31,7 +35,7 @@ describe('PromptProgress', () => {
       selector({ promptProgress: mockProgress, loadingModel: false })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Reading: 50%')).toBeInTheDocument()
   })
@@ -48,7 +52,7 @@ describe('PromptProgress', () => {
       selector({ promptProgress: mockProgress, loadingModel: false })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Reading: 46%')).toBeInTheDocument()
     // 1200/2600 tokens, ETA = (3000/1200)*1400 = 3500ms -> 4s
@@ -64,7 +68,7 @@ describe('PromptProgress', () => {
         loadingModel: false,
       })
     )
-    render(<PromptProgress />)
+    renderProgress()
     expect(screen.getByText('200 t/s · ~7s left')).toBeInTheDocument()
   })
 
@@ -75,7 +79,7 @@ describe('PromptProgress', () => {
         loadingModel: false,
       })
     )
-    render(<PromptProgress />)
+    renderProgress()
     expect(screen.queryByText(/t\/s/)).toBeNull()
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
   })
@@ -89,7 +93,7 @@ describe('PromptProgress', () => {
       })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Loading model: 42%')).toBeInTheDocument()
   })
@@ -103,7 +107,7 @@ describe('PromptProgress', () => {
       })
     )
 
-    const { container } = render(<PromptProgress />)
+    const { container } = renderProgress()
 
     expect(screen.getByText('Loading model: 42%')).toBeInTheDocument()
     expect(container.querySelector('[data-slot="progress"]')).toBeNull()
@@ -115,7 +119,7 @@ describe('PromptProgress', () => {
       selector({ promptProgress: mockProgress, loadingModel: false })
     )
 
-    const { container } = render(<PromptProgress />)
+    const { container } = renderProgress()
 
     expect(container.querySelector('[data-slot="progress"]')).not.toBeNull()
   })
@@ -134,7 +138,7 @@ describe('PromptProgress', () => {
       })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Loading encoder: 80%')).toBeInTheDocument()
   })
@@ -153,7 +157,7 @@ describe('PromptProgress', () => {
       })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Loading model: 50%')).toBeInTheDocument()
   })
@@ -167,7 +171,7 @@ describe('PromptProgress', () => {
       })
     )
 
-    render(<PromptProgress />)
+    renderProgress()
 
     expect(screen.getByText('Loading model…')).toBeInTheDocument()
   })
@@ -184,7 +188,7 @@ describe('PromptProgress', () => {
       selector({ promptProgress: mockProgress, loadingModel: false })
     )
 
-    const { container } = render(<PromptProgress />)
+    const { container } = renderProgress()
 
     // Component should render Loader when total is 0
     const loader = container.querySelector('svg.animate-spin')

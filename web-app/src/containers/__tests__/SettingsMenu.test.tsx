@@ -108,15 +108,15 @@ describe('SettingsMenu', () => {
 
     expect(screen.getByText('common:general')).toBeInTheDocument()
     expect(screen.getByText('common:appearance')).toBeInTheDocument()
-    expect(screen.getByText('common:privacy')).toBeInTheDocument()
+    expect(screen.queryByText('common:privacy')).not.toBeInTheDocument()
   })
 
   it('renders core settings links', () => {
     render(<SettingsMenu />)
     expect(screen.getByText('common:keyboardShortcuts')).toBeInTheDocument()
     expect(screen.getByText('common:assistants')).toBeInTheDocument()
-    expect(screen.getByText('common:local_api_server')).toBeInTheDocument()
-    expect(screen.getByText('common:privacy')).toBeInTheDocument()
+    expect(screen.queryByText('common:local_api_server')).not.toBeInTheDocument()
+    expect(screen.queryByText('common:privacy')).not.toBeInTheDocument()
   })
 
   it('lists the Cowork settings entry where Cowork ships', () => {
@@ -134,7 +134,7 @@ describe('SettingsMenu', () => {
   it('renders integrations links', () => {
     render(<SettingsMenu />)
     expect(screen.getByText('common:mcp-servers')).toBeInTheDocument()
-    expect(screen.getByText('common:claude_code')).toBeInTheDocument()
+    expect(screen.queryByText('common:claude_code')).not.toBeInTheDocument()
   })
 
   it('shows provider expansion chevron when providers are active', () => {
@@ -231,9 +231,7 @@ describe('SettingsMenu', () => {
     // openai should be visible during remote provider setup
     expect(screen.getByTestId('provider-avatar-openai')).toBeInTheDocument()
 
-    // llama.cpp should have 'hidden' class during setup_remote_provider step
-    const llamaCpp = screen.getByTestId('provider-avatar-llama.cpp').closest('div[class*="cursor-pointer"]')
-    expect(llamaCpp?.className).toContain('hidden')
+    expect(screen.queryByTestId('provider-avatar-llama.cpp')).not.toBeInTheDocument()
   })
 
   it('shows inactive providers in disabled section', () => {

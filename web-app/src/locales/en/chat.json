@@ -34,5 +34,19 @@
     "thoughtFor": "Thought for {{duration}}",
     "workedForAWhile": "Worked for a few seconds",
     "workedFor": "Worked for {{duration}}"
+  },
+  "prefill": {
+    "reading": "Reading: {{percentage}}%",
+    "working": "Working…",
+    "loading": "Loading model…",
+    "loadPercentage": "Loading {{stage}}: {{percentage}}%",
+    "model": "model",
+    "textModel": "text model",
+    "encoder": "encoder",
+    "draftModel": "draft model",
+    "eta": "{{speed}} t/s · ~{{eta}} left",
+    "seconds": "{{seconds}}s",
+    "minutes": "{{minutes}}m",
+    "minutesSeconds": "{{minutes}}m {{seconds}}s"
   }
 }

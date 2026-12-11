@@ -128,7 +128,26 @@
     "resetCodeBlockStyle": "Reset Code Block Style",
     "resetCodeBlockStyleDesc": "Reset code block style to default.",
     "resetCodeBlockSuccess": "Code block style reset successfully",
-    "resetCodeBlockSuccessDesc": "Code block style has been restored to default."
+    "resetCodeBlockSuccessDesc": "Code block style has been restored to default.",
+    "accentColor": "Accent color",
+    "accentColorDesc": "Customize the accent color of the application.",
+    "fontSizeSmall": "Small",
+    "fontSizeMedium": "Medium",
+    "fontSizeLarge": "Large",
+    "fontSizeExtraLarge": "Extra Large",
+    "colors": {
+      "Gray": "Gray",
+      "Red": "Red",
+      "Orange": "Orange",
+      "Green": "Green",
+      "Emerald": "Emerald",
+      "Teal": "Teal",
+      "Cyan": "Cyan",
+      "Blue": "Blue",
+      "Purple": "Purple",
+      "Pink": "Pink",
+      "Rose": "Rose"
+    }
   },
   "hardware": {
     "os": "Operating System",
@@ -338,7 +357,8 @@
     "reportIssue": "Report Issue",
     "credits": "Credits",
     "creditsDesc1": "👋 Jan is built with ❤️ by the Menlo Research team.",
-    "creditsDesc2": "Special thanks to our open-source dependencies—especially llama.cpp and Tauri—and to our amazing AI community."
+    "creditsDesc2": "Special thanks to our open-source dependencies—especially llama.cpp and Tauri—and to our amazing AI community.",
+    "advanced": "Advanced"
   },
   "extensions": {
     "title": "Extensions"

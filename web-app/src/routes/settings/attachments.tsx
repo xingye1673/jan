@@ -285,6 +285,15 @@ function AttachmentsSettings() {
       return currentValue as string | number | boolean
     })()
 
+    const optionLabels: Record<string, string> = {
+      'Auto': 'parseModeAuto',
+      'Include in chat': 'parseModeInline',
+      'Ingest as embeddings': 'parseModeEmbeddings',
+      'Ask every time': 'parseModePrompt',
+      'Auto (recommended)': 'searchModeAuto',
+      'ANN (sqlite-vec)': 'searchModeAnn',
+      'Linear': 'searchModeLinear',
+    }
     const props = {
       value: normalizedValue,
       placeholder:
@@ -293,7 +302,10 @@ function AttachmentsSettings() {
           : undefined,
       type: 'type' in baseProps ? baseProps.type : undefined,
       options:
-        'options' in baseProps ? baseProps.options : undefined,
+        'options' in baseProps ? baseProps.options?.map((option) => ({
+          ...option,
+          name: optionLabels[option.name] ? t(`settings:attachments.${optionLabels[option.name]}`) : option.name,
+        })) : undefined,
       input_actions:
         'inputActions' in baseProps
           ? baseProps.inputActions

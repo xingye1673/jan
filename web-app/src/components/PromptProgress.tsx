@@ -4,6 +4,9 @@ import { Loader } from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/i18n/react-i18next-compat'
+
+type Translate = ReturnType<typeof useTranslation>['t']
 
 export function PromptProgress({
   hideIdle = false,
@@ -20,6 +23,7 @@ export function PromptProgress({
    */
   stateKey?: string
 }) {
+  const { t } = useTranslation()
   const params = useParams({ strict: false })
   const threadId = stateKey ?? (params as { threadId?: string })?.threadId
   const promptProgress = useAppState((state) =>
@@ -72,19 +76,19 @@ export function PromptProgress({
   // stage for its entire duration, so calling that out would be noise.
   const stageLabel =
     loadingModel && loadProgress && (loadProgress.stages?.length ?? 0) > 1
-      ? describeLoadStage(loadProgress.stage)
+      ? describeLoadStage(loadProgress.stage, t)
       : undefined
 
   const label = loadingModel
     ? loadPercentage !== undefined
-      ? `Loading ${stageLabel ?? 'model'}: ${loadPercentage}%`
-      : 'Loading model…'
+      ? t('chat:prefill.loadPercentage', { stage: stageLabel ?? t('chat:prefill.model'), percentage: loadPercentage })
+      : t('chat:prefill.loading')
     : showReading
-      ? `Reading: ${percentage}%`
-      : 'Working…'
+      ? t('chat:prefill.reading', { percentage })
+      : t('chat:prefill.working')
 
   const detail =
-    showReading && !loadingModel ? buildDetail(promptProgress) : undefined
+    showReading && !loadingModel ? buildDetail(promptProgress, t) : undefined
 
   // The floor keeps the box from resizing as the percentage and ETA change; a
   // bare "Working…" has nothing to stabilise, so it shrink-wraps instead of
@@ -115,14 +119,14 @@ export function PromptProgress({
   )
 }
 
-function describeLoadStage(stage: string | undefined): string | undefined {
+function describeLoadStage(stage: string | undefined, t: Translate): string | undefined {
   switch (stage) {
     case 'text_model':
-      return 'text model'
+      return t('chat:prefill.textModel')
     case 'mmproj_model':
-      return 'encoder'
+      return t('chat:prefill.encoder')
     case 'spec_model':
-      return 'draft model'
+      return t('chat:prefill.draftModel')
     default:
       return undefined
   }
@@ -133,19 +137,19 @@ function buildDetail(progress: {
   total: number
   cache: number
   time_ms: number
-}): string | undefined {
+}, t: Translate): string | undefined {
   const fresh = progress.processed - Math.max(0, progress.cache)
   const remaining = progress.total - progress.processed
   if (progress.time_ms <= 0 || fresh <= 0 || remaining <= 0) return undefined
   const tps = fresh * 1000 / progress.time_ms
   if (!Number.isFinite(tps) || tps <= 0) return undefined
-  return `${Math.round(tps).toLocaleString()} t/s · ~${formatEta(remaining / tps * 1000)} left`
+  return t('chat:prefill.eta', { speed: Math.round(tps).toLocaleString(), eta: formatEta(remaining / tps * 1000, t) })
 }
 
-function formatEta(ms: number): string {
+function formatEta(ms: number, t: Translate): string {
   const seconds = Math.ceil(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
+  if (seconds < 60) return t('chat:prefill.seconds', { seconds })
   const minutes = Math.floor(seconds / 60)
   const rem = seconds % 60
-  return rem > 0 ? `${minutes}m ${rem}s` : `${minutes}m`
+  return rem > 0 ? t('chat:prefill.minutesSeconds', { minutes, seconds: rem }) : t('chat:prefill.minutes', { minutes })
 }

@@ -97,5 +97,12 @@
     "clearFailed": "Could not clear credentials for {{serverName}}",
     "renew": "Renew session",
     "expiredAgo": "expired {{duration}} ago"
+  },
+  "playwright": {
+    "installDescription": "Requires the Microsoft Playwright Extension to be installed in your Chrome-based browser.",
+    "install": "Install Playwright Extension",
+    "enabled": "Playwright MCP enabled",
+    "disabled": "Playwright MCP disabled",
+    "updateFailed": "Could not update Playwright MCP. Check MCP settings."
   }
 }

@@ -49,5 +49,8 @@
   "otherWarnings": "{{count}} other checks also need attention.",
   "continueStep": "Continue",
   "stageSetupDone": "Engine ready",
-  "setupDoneBody": "Jan will run local models with llama.cpp."
+  "setupDoneBody": "Jan will run local models with llama.cpp.",
+  "externalProviderTitle": "Connect a model provider",
+  "externalProviderDescription": "Connect oMLX, an OpenAI-compatible endpoint, or a cloud provider to start chatting.",
+  "configureProvider": "Configure model provider"
 }

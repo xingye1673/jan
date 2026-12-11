@@ -20,6 +20,10 @@ export function FontSizeSwitcher({
 }) {
   const { fontSize, setFontSize } = useInterfaceSettings()
   const { t } = useTranslation()
+  const sizeKeys: Record<string, string> = {
+    Small: 'fontSizeSmall', Medium: 'fontSizeMedium', Large: 'fontSizeLarge', 'Extra Large': 'fontSizeExtraLarge',
+  }
+  const labelFor = (label: string) => t(`settings:interface.${sizeKeys[label]}`, { defaultValue: label })
 
   if (renderAsRadio) {
     return (
@@ -37,7 +41,7 @@ export function FontSizeSwitcher({
             <Card className="w-full border transition-colors shadow-none">
               <CardContent className="flex flex-row items-center justify-start gap-4 p-4">
                 <RadioGroupItem value={item.value} id={item.value} />
-                <span className="text-sm font-medium">{item.label}</span>
+                <span className="text-sm font-medium">{labelFor(item.label)}</span>
               </CardContent>
             </Card>
           </Label>
@@ -50,9 +54,9 @@ export function FontSizeSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="w-full justify-between" title={t('common:adjustFontSize')}>
-          {fontSizeOptions.find(
+          {labelFor(fontSizeOptions.find(
             (item: { value: string; label: string }) => item.value === fontSize
-          )?.label || t('common:medium')}
+          )?.label || 'Medium')}
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground ml-2" />
         </Button>
       </DropdownMenuTrigger>
@@ -66,7 +70,7 @@ export function FontSizeSwitcher({
             )}
             onClick={() => setFontSize(item.value as FontSize)}
           >
-            {item.label}
+            {labelFor(item.label)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

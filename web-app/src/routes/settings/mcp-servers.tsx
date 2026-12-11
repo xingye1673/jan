@@ -764,8 +764,7 @@ function MCPServersDesktop() {
                               {key === 'playwright' && config.official && (
                                 <div className="mt-2 text-xs text-muted-foreground pt-2">
                                   <p className="mb-1">
-                                    Requires the Microsoft Playwright Extension to be installed
-                                    in your Chrome-based browser.
+                                    {t('mcp-servers:playwright.installDescription')}
                                   </p>
                                   <a
                                     href="https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm"
@@ -773,7 +772,7 @@ function MCPServersDesktop() {
                                     rel="noopener noreferrer"
                                     className="text-blue-500 hover:underline"
                                   >
-                                    Install Playwright Extension →
+                                    {t('mcp-servers:playwright.install')} →
                                   </a>
                                 </div>
                               )}

@@ -150,7 +150,7 @@ function ModelProviders() {
                           {getProviderTitle(provider.provider)}
                         </h3>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {provider.models.length} Models
+                          {t('provider:modelCount', { count: provider.models.length })}
                         </p>
                       </div>
                     </div>

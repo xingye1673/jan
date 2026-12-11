@@ -2,11 +2,13 @@ import { useCallback, useRef, useState } from 'react'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import { useMCPServers } from '@/hooks/useMCPServers'
 import { toast } from 'sonner'
+import { useTranslation } from '@/i18n/react-i18next-compat'
 
 const NAME = 'playwright'
 
 export function usePlaywrightBrowser() {
   const serviceHub = useServiceHub()
+  const { t } = useTranslation()
   const { mcpServers, editServer, syncServers } = useMCPServers()
   const config = mcpServers[NAME]
   const [isLoading, setIsLoading] = useState(false)
@@ -25,14 +27,14 @@ export function usePlaywrightBrowser() {
       }
       editServer(NAME, { ...config, active })
       await syncServers()
-      toast.success(active ? 'Playwright MCP enabled' : 'Playwright MCP disabled')
+      toast.success(t(active ? 'mcp-servers:playwright.enabled' : 'mcp-servers:playwright.disabled'))
     } catch {
-      toast.error('Could not update Playwright MCP. Check MCP settings.')
+      toast.error(t('mcp-servers:playwright.updateFailed'))
     } finally {
       busy.current = false
       setIsLoading(false)
     }
-  }, [config, serviceHub, editServer, syncServers])
+  }, [config, serviceHub, editServer, syncServers, t])
 
   return { hasConfig: !!config, isActive: !!config?.active, isLoading, toggleBrowser }
 }

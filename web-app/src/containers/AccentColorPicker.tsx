@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/i18n/react-i18next-compat'
 import {
   useInterfaceSettings,
   ACCENT_COLORS,
@@ -6,6 +7,7 @@ import {
 
 export function AccentColorPicker() {
   const { accentColor, setAccentColor } = useInterfaceSettings()
+  const { t } = useTranslation()
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
@@ -14,7 +16,7 @@ export function AccentColorPicker() {
         return (
           <button
             key={color.value}
-            title={color.name}
+            title={t(`settings:interface.colors.${color.name}`, { defaultValue: color.name })}
             onClick={() => setAccentColor(color.value)}
             className={cn(
               'size-5 rounded-full border-2 border-secondary transition-all duration-200 cursor-pointer hover:scale-110',

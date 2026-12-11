@@ -1,5 +1,6 @@
 import { useModelProvider } from '@/hooks/useModelProvider'
 import { hasUsableProvider } from '@/lib/providerReadiness'
+import { isBuiltInInferenceProvider } from '@/lib/client-only'
 
 /**
  * Whether first-run setup is still showing. The setup screen is the single
@@ -12,5 +13,5 @@ import { hasUsableProvider } from '@/lib/providerReadiness'
  */
 export function useIsOnboarding(): boolean {
   const providers = useModelProvider((state) => state.providers)
-  return !hasUsableProvider(providers)
+  return !hasUsableProvider(providers.filter((p) => p.active && !isBuiltInInferenceProvider(p.provider)))
 }

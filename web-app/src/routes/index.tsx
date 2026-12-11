@@ -10,6 +10,7 @@ import { useModelProvider } from '@/hooks/useModelProvider'
 import SetupScreen from '@/containers/SetupScreen'
 import { route } from '@/constants/routes'
 import { hasUsableProvider } from '@/lib/providerReadiness'
+import { isBuiltInInferenceProvider } from '@/lib/client-only'
 
 type ThreadModel = {
   id: string
@@ -42,7 +43,7 @@ function Index() {
   const { setCurrentThreadId } = useThreads()
   useTools()
 
-  const hasValidProviders = hasUsableProvider(providers)
+  const hasValidProviders = hasUsableProvider(providers.filter((p) => p.active && !isBuiltInInferenceProvider(p.provider)))
 
   useEffect(() => {
     setCurrentThreadId(undefined)

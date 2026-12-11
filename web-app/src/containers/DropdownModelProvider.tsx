@@ -22,6 +22,7 @@ import { useTranslation } from '@/i18n/react-i18next-compat'
 import { useFavoriteModel } from '@/hooks/useFavoriteModel'
 import { predefinedProviders } from '@/constants/providers'
 import { providerHasRemoteApiKeys } from '@/lib/provider-api-keys'
+import { isBuiltInInferenceProvider } from '@/lib/client-only'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import { getLastUsedModel } from '@/utils/getModelToStart'
 import { ChevronsUpDown } from 'lucide-react'
@@ -83,7 +84,7 @@ const DropdownModelProvider = memo(function DropdownModelProvider({
   const checkModelExists = useCallback(
     (providerName: string, modelId: string) => {
       const provider = providers.find(
-        (p) => p.provider === providerName && p.active
+        (p) => p.provider === providerName && p.active && !isBuiltInInferenceProvider(p.provider)
       )
       return provider?.models.find((m) => m.id === modelId)
     },
@@ -182,14 +183,15 @@ const DropdownModelProvider = memo(function DropdownModelProvider({
             await checkAndUpdateModelVisionCapability(lastUsed.model)
           }
         } else {
-          // Fallback: auto-select first llamacpp model if available
-          const llamacppProvider = providers.find(
-            (p) => p.provider === 'llamacpp' && p.active && p.models.length > 0
+          const available = providers.find((p) =>
+            p.active && !isBuiltInInferenceProvider(p.provider) &&
+            p.models.some((m) => !m.embedding && !m.capabilities?.includes('embeddings')) &&
+            (providerHasRemoteApiKeys(p) || !predefinedProviders.some((e) => e.provider === p.provider))
           )
-          if (llamacppProvider && llamacppProvider.models.length > 0) {
-            const firstModel = llamacppProvider.models[0]
-            selectModelProvider('llamacpp', firstModel.id)
-            setLastUsedModel('llamacpp', firstModel.id)
+          const firstModel = available?.models.find((m) => !m.embedding && !m.capabilities?.includes('embeddings'))
+          if (available && firstModel) {
+            selectModelProvider(available.provider, firstModel.id)
+            setLastUsedModel(available.provider, firstModel.id)
           } else {
             selectModelProvider('', '')
           }
@@ -264,7 +266,7 @@ const DropdownModelProvider = memo(function DropdownModelProvider({
     const items: SearchableModel[] = []
 
     providers.forEach((provider) => {
-      if (!provider.active) return
+      if (!provider.active || isBuiltInInferenceProvider(provider.provider)) return
 
       provider.models.forEach((modelItem) => {
         // Skip embedding models - they can't be used for chat
@@ -346,14 +348,8 @@ const DropdownModelProvider = memo(function DropdownModelProvider({
       // When not searching, show all active providers (even without models)
       // Sort: local first, then providers with API keys or custom with models, then others, alphabetically
       const activeProviders = providers
-        .filter((p) => p.active)
+        .filter((p) => p.active && !isBuiltInInferenceProvider(p.provider))
         .sort((a, b) => {
-          const aIsLocal = a.provider === 'llamacpp' || a.provider === 'mlx'
-          const bIsLocal = b.provider === 'llamacpp' || b.provider === 'mlx'
-          // Local (llamacpp) first
-          if (aIsLocal && !bIsLocal) return -1
-          if (!aIsLocal && bIsLocal) return 1
-
           // Custom providers without API key but with models should be treated like "have API key"
           const aIsPredefined = predefinedProviders.some((e) =>
             e.provider.includes(a.provider)

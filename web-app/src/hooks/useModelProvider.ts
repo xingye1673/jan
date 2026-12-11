@@ -6,6 +6,7 @@ import { backendStorage } from '@/lib/backendStorage'
 import { modelSettings } from '@/lib/predefined'
 import { predefinedProviders } from '@/constants/providers'
 import { isLocalProvider } from '@/lib/utils'
+import { isBuiltInInferenceProvider } from '@/lib/client-only'
 import { API_KEY_FALLBACKS_SETTING_KEY } from '@/lib/provider-api-keys'
 
 const API_KEY_SETTING_KEY = 'api-key'
@@ -51,7 +52,7 @@ export const useModelProvider = create<ModelProviderState>()(
   persist(
     (set, get) => ({
       providers: [],
-      selectedProvider: 'llamacpp',
+      selectedProvider: '',
       selectedModel: null,
       deletedModels: [],
       getModelBy: (modelId: string) => {
@@ -217,6 +218,7 @@ export const useModelProvider = create<ModelProviderState>()(
               api_key_fallbacks:
                 existingProvider?.api_key_fallbacks ?? provider.api_key_fallbacks,
               base_url: existingProvider?.base_url || provider.base_url,
+              supports_prompt_progress: existingProvider?.supports_prompt_progress ?? provider.supports_prompt_progress,
               active: existingProvider ? existingProvider?.active : true,
             }
           })
@@ -225,14 +227,14 @@ export const useModelProvider = create<ModelProviderState>()(
             ...existingProviders.filter(
               (e) => !updatedProviders.some((p) => p.provider === e.provider)
             ),
-          ]
+          ].map((provider) => isBuiltInInferenceProvider(provider.provider)
+            ? { ...provider, active: false }
+            : provider)
 
-          return effectiveDeletedModels === currentDeletedModels
-            ? { providers: nextProviders }
-            : {
-                providers: nextProviders,
-                deletedModels: effectiveDeletedModels,
-              }
+          const selection = isBuiltInInferenceProvider(state.selectedProvider)
+            ? { selectedProvider: '', selectedModel: null }
+            : {}
+          return { providers: nextProviders, deletedModels: effectiveDeletedModels, ...selection }
         }),
       updateProvider: (providerName, data) => {
         set((state) => {

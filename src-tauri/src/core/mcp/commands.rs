@@ -92,6 +92,10 @@ async fn collect_mcp_tools<R: Runtime>(
                         server: server_name.clone(),
                     })
                     .collect();
+                let active = state.mcp_active_servers.lock().await;
+                if !active.contains_key(&server_name) {
+                    continue;
+                }
                 let mut last_known = state.mcp_last_known_tools.lock().await;
                 last_known.insert(server_name.clone(), mapped.clone());
                 Some(mapped)
@@ -129,7 +133,9 @@ async fn collect_mcp_tools<R: Runtime>(
                 last_known.get(&server_name).cloned().unwrap_or_default()
             }
         };
-        all_tools.extend(tools);
+        if state.mcp_active_servers.lock().await.contains_key(&server_name) {
+            all_tools.extend(tools);
+        }
     }
 
     if removed_any {
@@ -428,14 +434,15 @@ pub async fn call_tool(
         cancellations.insert(token.clone(), cancel_tx);
     }
 
+    let active_names: HashSet<String> = state.mcp_active_servers.lock().await.keys().cloned().collect();
     let servers = state.mcp_servers.lock().await;
 
     // If server_name is provided, only check that specific server
     let servers_to_check: Vec<(&String, &RunningMcpService)> =
         if let Some(ref server) = server_name {
-            servers.iter().filter(|(name, _)| *name == server).collect()
+            servers.iter().filter(|(name, _)| *name == server && active_names.contains(*name)).collect()
         } else {
-            servers.iter().collect()
+            servers.iter().filter(|(name, _)| active_names.contains(*name)).collect()
         };
 
     if servers_to_check.is_empty() {

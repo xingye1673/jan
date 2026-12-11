@@ -82,6 +82,7 @@ import { usePrompt } from '@/hooks/usePrompt'
 import { useAttachments } from '@/hooks/useAttachments'
 import { PromptProgress } from '@/components/PromptProgress'
 import { useToolAvailable } from '@/hooks/useToolAvailable'
+import { resolveMcpTool } from '@/lib/mcp-tool-identity'
 import { useChatShell } from '@/hooks/useChatShell'
 import {
   OUT_OF_CONTEXT_SIZE,
@@ -211,8 +212,7 @@ function rewriteStoredTurn(
 // The MCP server a tool belongs to, so an approval prompt can offer to trust
 // the whole server rather than this one tool.
 function serverForTool(toolName: string): string | undefined {
-  return useAppState.getState().tools.find((tool) => tool.name === toolName)
-    ?.server
+  return resolveMcpTool(toolName)?.server
 }
 
 // How a call to a chat agent tool name is served. The switch is enforced where
@@ -685,7 +685,6 @@ function ThreadDetail() {
       }
 
       const ragToolNames = useAppState.getState().ragToolNames
-      const mcpToolNames = useAppState.getState().mcpToolNames
 
       // Keep the thread marked busy while awaiting approval and executing tools,
       // since streaming has already ended and isSessionBusy's tools-array read isn't reactive.
@@ -826,12 +825,17 @@ function ThreadDetail() {
                     projectId: projectId,
                     scope: projectId ? 'project' : 'thread',
                   })
-                } else if (mcpToolNames.has(toolName)) {
+                } else if (resolveMcpTool(toolName)) {
+                  const origin = resolveMcpTool(toolName)!
+                  if (useToolAvailable.getState().isToolDisabled(origin.server, origin.name)) {
+                    return { error: `Tool '${toolName}' is disabled` }
+                  }
                   // Give the backend the budget scaled to the window; it narrows
                   // that against the user's configured ceiling. Cancellable, so
                   // Stop ends the call on the backend as well as in this loop.
                   const call = serviceHub.mcp().callToolWithCancellation({
-                    toolName,
+                    toolName: origin.name,
+                    serverName: origin.server,
                     arguments: toolCall.input,
                     maxOutputChars,
                   })

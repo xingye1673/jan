@@ -43,6 +43,7 @@ import {
   sandboxEnforces,
 } from '@/lib/agentTools'
 import { routeRefusedToolCalls } from '@/lib/disabledToolCalls'
+import { mcpToolAlias } from '@/lib/mcp-tool-identity'
 import { useAppState, type ModelLoadProgress } from '@/hooks/useAppState'
 import { unloadLlamaModel, getLoadedModels } from '@janhq/tauri-plugin-llamacpp-api'
 import { engineFailure } from '@/lib/engineError'
@@ -1109,6 +1110,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           const summaries = await mcpService.getServerSummaries!()
           const routedSig = JSON.stringify({
             servers: summaries.map((s) => s.name).sort(),
+            revision: mcpOrchestrator.revision,
             disabled: [...disabledToolKeys].sort(),
           })
           if (this.frozenRoutedTools && this.frozenRoutedSig === routedSig) {
@@ -1142,19 +1144,12 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         }
 
         if (Array.isArray(mcpTools) && mcpTools.length > 0) {
-          const seenBy = new Map<string, string>()
           mcpTools.forEach((tool) => {
-            const serverName = tool.server || 'unknown'
-            if (isToolDisabled(serverName, tool.name)) return
-            const prevServer = seenBy.get(tool.name)
-            if (prevServer && prevServer !== serverName) {
-              console.warn(
-                `[tools] MCP tool name collision: "${tool.name}" exposed by both "${prevServer}" and "${serverName}". Using "${serverName}".`
-              )
-            }
-            seenBy.set(tool.name, serverName)
-            toolsRecord[tool.name] = {
-              description: tool.description,
+            const serverName = tool.server
+            if (!serverName || isToolDisabled(serverName, tool.name)) return
+            const alias = mcpToolAlias({ server: serverName, name: tool.name })
+            toolsRecord[alias] = {
+              description: `[MCP server: ${serverName}] ${tool.description ?? ''}`,
               inputSchema: jsonSchema(
                 normalizeToolInputSchema(tool.inputSchema as Record<string, unknown>)
               ),

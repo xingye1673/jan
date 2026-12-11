@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { mcpToolAlias } from '@/lib/mcp-tool-identity'
 import { getServiceHub } from '@/hooks/useServiceHub'
 import { SystemEvent } from '@/types/events'
 import { useAppState } from './useAppState'
@@ -14,7 +15,10 @@ export const useTools = () => {
   const { isDefaultsInitialized, setDisabledTools, markDefaultsAsInitialized } = useToolAvailable()
 
   useEffect(() => {
+    let generation = 0
+    let disposed = false
     async function setTools() {
+      const current = ++generation
       try {
         // A server connect/disconnect/tools-refresh fired this (mcp-update);
         // the orchestrator's per-request tool cache would otherwise only
@@ -33,24 +37,17 @@ export const useTools = () => {
           getServiceHub().rag().getToolNames?.() ?? Promise.resolve([]),
         ])
 
-        // Update MCP tools
+        if (disposed || current !== generation) return
+        // Update MCP tools (raw names for UI; aliases for model calls).
         updateTools(mcpTools)
 
-        const mcpNames = mcpTools.map((t) => t.name)
-        const mcpNameSet = new Set(mcpNames)
-        const ragOnly = ragToolNames.filter((n) => !mcpNameSet.has(n))
-        if (ragOnly.length !== ragToolNames.length) {
-          const shadowed = ragToolNames.filter((n) => mcpNameSet.has(n))
-          console.warn(
-            `[tools] RAG tool(s) shadowed by MCP and routed to MCP: ${shadowed.join(', ')}`
-          )
-        }
-        updateMcpToolNames(mcpNames)
-        updateRagToolNames(ragOnly)
+        updateMcpToolNames(mcpTools.filter((t) => !!t.server).map(mcpToolAlias))
+        updateRagToolNames(ragToolNames)
 
         // Initialize default disabled tools for new users (only once)
         if (!isDefaultsInitialized() && mcpTools.length > 0 && mcpExtension?.getDefaultDisabledTools) {
           const defaultDisabled = await mcpExtension.getDefaultDisabledTools()
+          if (disposed || current !== generation) return
           if (defaultDisabled.length > 0) {
             setDisabledTools(defaultDisabled)
             markDefaultsAsInitialized()
@@ -65,11 +62,15 @@ export const useTools = () => {
     let unsubscribe = () => {}
     getServiceHub().events().listen(SystemEvent.MCP_UPDATE, setTools).then((unsub) => {
       // Unsubscribe from the event when the component unmounts
-      unsubscribe = unsub
+      if (disposed) unsub()
+      else unsubscribe = unsub
     }).catch((error) => {
       console.error('Failed to set up MCP update listener:', error)
     })
-    return unsubscribe
+    return () => {
+      disposed = true
+      unsubscribe()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 }

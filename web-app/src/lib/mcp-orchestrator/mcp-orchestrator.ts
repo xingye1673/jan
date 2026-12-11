@@ -77,6 +77,7 @@ const CACHE_TTL_MS = 30_000
 const SUMMARY_TTL_MS = 60_000
 
 export class MCPOrchestrator {
+  revision = 0
   private toolCache = new Map<string, CacheEntry>()
   private summaryCache: ServerSummary[] | null = null
   private summaryExpiresAt = 0
@@ -88,6 +89,7 @@ export class MCPOrchestrator {
     disabledKeys: string[],
     options?: GetRelevantToolsOptions
   ): Promise<MCPTool[]> {
+    const revision = this.revision
     const started = performance.now()
     const summaries = await this.fetchSummaries(service)
     const emit = options?.onRoutingTelemetry
@@ -110,7 +112,7 @@ export class MCPOrchestrator {
         selectiveFetchHadError: false,
         fellBackToFullToolList: false,
       })
-      return this.filterDisabled(tools, disabledKeys)
+      return revision === this.revision ? this.filterDisabled(tools, disabledKeys) : []
     }
 
     const keywordNames = classifyIntent(userMessage, summaries)
@@ -192,7 +194,7 @@ export class MCPOrchestrator {
     }
     try { emit?.(routedTelemetry) } catch { /* telemetry must not crash routing */ }
 
-    return this.filterDisabled(tools, disabledKeys)
+    return revision === this.revision ? this.filterDisabled(tools, disabledKeys) : []
   }
 
   /**
@@ -200,6 +202,9 @@ export class MCPOrchestrator {
    * Pass a server name to invalidate only that server; omit to clear everything.
    */
   invalidateCache(serverName?: string): void {
+    this.revision++
+    this.summaryCache = null
+    this.summaryExpiresAt = 0
     if (serverName) {
       this.toolCache.delete(serverName)
     } else {
@@ -215,7 +220,9 @@ export class MCPOrchestrator {
       return this.summaryCache
     }
     try {
+      const revision = this.revision
       const summaries = await service.getServerSummaries()
+      if (revision !== this.revision) return []
       this.summaryCache = summaries
       this.summaryExpiresAt = now + SUMMARY_TTL_MS
       return summaries
@@ -252,7 +259,9 @@ export class MCPOrchestrator {
     let requestFailed = false
     if (uncached.length > 0) {
       try {
+        const revision = this.revision
         const fresh = await service.getToolsForServers(uncached)
+        if (revision !== this.revision) return { tools: [], requestFailed: true }
 
         const byServer = new Map<string, MCPTool[]>()
         for (const tool of fresh) {

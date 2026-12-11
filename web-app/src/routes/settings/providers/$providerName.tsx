@@ -1,10 +1,11 @@
+import { isBuiltInInferenceProvider } from '@/lib/client-only'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Card, CardItem } from '@/containers/Card'
 import HeaderPage from '@/containers/HeaderPage'
 import SettingsMenu from '@/containers/SettingsMenu'
 import { useModelProvider } from '@/hooks/useModelProvider'
 import { cn, getProviderTitle, getModelDisplayName, isLocalProvider } from '@/lib/utils'
-import { createFileRoute, Link, useParams } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useParams } from '@tanstack/react-router'
 import { useTranslation } from '@/i18n/react-i18next-compat'
 import { supportsCompatiblePromptProgress } from '@/lib/providerCaps'
 import Capabilities from '@/containers/Capabilities'
@@ -53,6 +54,11 @@ import {
 
 // as route.threadsDetail
 export const Route = createFileRoute('/settings/providers/$providerName')({
+  beforeLoad: ({ params }) => {
+    if (isBuiltInInferenceProvider(params.providerName)) {
+      throw redirect({ to: '/settings/providers' })
+    }
+  },
   component: ProviderDetail,
   validateSearch: (search: Record<string, unknown>): { step?: string } => {
     // validate and parse the search params into a typed state

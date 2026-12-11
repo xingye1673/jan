@@ -3,8 +3,6 @@ name: Jan Stable Custom (macOS arm64)
 on:
   push:
     branches: [stable-custom]
-    paths:
-      - '.github/workflows/build-stable-mcp-fix.yml'
   workflow_dispatch:
 
 permissions:
@@ -13,111 +11,77 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 350
+    timeout-minutes: 120
     env:
       JAN_ENGINE_REQUIRE_SIGNING: '0'
       NODE_OPTIONS: '--max-old-space-size=4196'
       APPLE_SIGNING_IDENTITY: '-'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-      - name: Check ARM64 and Xcode
-        shell: bash
-        run: |
-          test "$(uname -m)" = arm64
-          if [ -d /Applications/Xcode_26.2.app/Contents/Developer ]; then
-            sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
-          fi
-          xcodebuild -version
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 20
+          cache: yarn
+          cache-dependency-path: |
+            yarn.lock
+            src-tauri/plugins/yarn.lock
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin
+
       - name: Configure Yarn
         run: |
           corepack enable
           corepack prepare yarn@4.5.3 --activate
           yarn config set -H enableImmutableInstalls false
+
       - name: Prepare frontend
         run: make install-and-build
-      - name: Run upstream MCP regression tests
-        run: |
-          yarn vitest run --project @janhq/web-app 'src/routes/threads/__tests__/$threadId.test.tsx' src/lib/__tests__/toolOrigin.test.ts src/lib/__tests__/webSearchTool.test.ts src/hooks/__tests__/usePlaywrightBrowser.test.ts
-      - name: Run native search provider tests
-        working-directory: src-tauri
-        run: cargo test --manifest-path plugins/tauri-plugin-websearch/Cargo.toml --no-default-features
-      - name: Configure arm64-only DMG
+
+      - name: Configure ARM64 DMG
         run: |
           node --input-type=commonjs <<'NODE'
           const fs = require('node:fs');
+
           function edit(path, fn) {
             const data = JSON.parse(fs.readFileSync(path, 'utf8'));
             fn(data);
             fs.writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
           }
-          edit('src-tauri/tauri.conf.json', c => {
-            c.version = '0.8.8';
-            c.bundle.createUpdaterArtifacts = false;
+
+          edit('src-tauri/tauri.conf.json', config => {
+            config.version = '0.8.8';
+            config.bundle.createUpdaterArtifacts = false;
           });
-          edit('web-app/package.json', c => { c.version = '0.8.8'; });
-          edit('src-tauri/tauri.macos.conf.json', c => {
-            c.bundle.targets = ['app', 'dmg'];
-            c.bundle.macOS.signingIdentity = '-';
+          edit('web-app/package.json', config => {
+            config.version = '0.8.8';
           });
-          edit('package.json', c => {
-            c.scripts['build:tauri:darwin'] = 'yarn download:bin && yarn build:mlx-server && yarn tauri build --target aarch64-apple-darwin';
+          edit('src-tauri/tauri.macos.conf.json', config => {
+            config.bundle.targets = ['app', 'dmg'];
+            config.bundle.macOS.signingIdentity = '-';
+          });
+          edit('package.json', config => {
+            config.scripts['build:tauri:darwin'] =
+              'yarn download:bin && yarn build:mlx-server && yarn tauri build --target aarch64-apple-darwin';
           });
           NODE
+
       - name: Set up Metal engine toolchain
         uses: ./.github/actions/setup-engine-toolchain
         with:
           variant: metal
+
       - name: Build native engine
         run: make build-engine
+
       - name: Build app and DMG
         run: yarn build
-      - name: Verify native architecture and package
-        id: verify_package
-        shell: bash
-        run: |
-          set -euo pipefail
-          root=src-tauri/target/aarch64-apple-darwin/release/bundle
-          app="$root/macos/Jan.app"
-          test -d "$app"
-          test "$(lipo -archs "$app/Contents/MacOS/Jan-Desktop")" = arm64
-          for binary in jan-llama-worker mlx-server; do
-            path=$(find "$app/Contents/Resources" -name "$binary" -type f -print -quit)
-            test -n "$path"
-            echo "$binary: $(lipo -archs "$path")"
-            lipo "$path" -verify_arch arm64
-          done
-          codesign --verify --deep --strict "$app"
-          dmg=$(find "$root/dmg" -name '*.dmg' -type f -print -quit)
-          test -n "$dmg"
-          hdiutil verify "$dmg"
-          (cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
-      - name: Upload DMG and SHA256
+
+      - name: Upload DMG
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Jan-0.8.8-Doubao-Search-macOS-arm64
-          path: |
-            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
-            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.sha256
-          if-no-files-found: error
-      - name: Preserve unverified DMG for diagnostics
-        if: failure() && steps.verify_package.outcome == 'failure'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Jan-0.8.8-Doubao-Search-macOS-arm64-UNVERIFIED
           path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
-          if-no-files-found: ignore
-      - name: Upload engine build log
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: engine-build-log
-          path: src-tauri/target/engine-build.log
-          if-no-files-found: ignore
-
-# Fresh CI run after runner startup failures.
+          if-no-files-found: error

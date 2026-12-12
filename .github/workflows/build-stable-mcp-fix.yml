@@ -44,7 +44,7 @@ jobs:
         run: make install-and-build
 
       - name: Test MCP tool identity
-        run: yarn workspace @janhq/web-app test src/lib/__tests__/mcp-tool-identity.test.ts
+        run: yarn workspace @janhq/web-app exec vitest run src/lib/__tests__/mcp-tool-identity.test.ts
 
       - name: Configure ARM64 DMG
         run: |

@@ -43,8 +43,8 @@ jobs:
       - name: Prepare frontend
         run: make install-and-build
 
-      - name: Test MCP tool identity
-        run: yarn workspace @janhq/web-app exec vitest run src/lib/__tests__/mcp-tool-identity.test.ts
+      - name: Test MCP identity and reasoning controls
+        run: yarn workspace @janhq/web-app exec vitest run src/lib/__tests__/mcp-tool-identity.test.ts src/lib/__tests__/reasoningProviderOptions.test.ts
 
       - name: Configure ARM64 DMG
         run: |

@@ -21,7 +21,7 @@ import {
 import { useServiceStore } from '@/hooks/useServiceHub'
 import { useToolAvailable } from '@/hooks/useToolAvailable'
 import { ModelFactory } from './model-factory'
-import { buildsOwnToolImageRequest } from './providerCaps'
+import { buildsOwnToolImageRequest, getProviderApiType } from './providerCaps'
 import { useModelProvider } from '@/hooks/useModelProvider'
 import { useAssistant } from '@/hooks/useAssistant'
 import { useThreads } from '@/hooks/useThreads'
@@ -1589,7 +1589,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     // Cloud providers take reasoning via the AI SDK's per-request
     // providerOptions (native thinking config), not the raw body.
     const reasoningProviderOptions = buildReasoningProviderOptions(
-      providerId,
+      getProviderApiType(provider) === 'anthropic' ? 'anthropic' : providerId,
       selectedModel
     )
 

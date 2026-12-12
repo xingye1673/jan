@@ -1,4 +1,5 @@
 import type { JSONObject } from '@ai-sdk/provider'
+import { getProviderApiType } from './providerCaps'
 import {
   isThinkingBudgetLevelKey,
   type ThinkingBudgetLevelKey,
@@ -39,6 +40,28 @@ function readBudgetLevel(
 ): ThinkingBudgetLevelKey | undefined {
   const v = model?.settings?.thinking_budget_tokens?.controller_props?.value
   return isThinkingBudgetLevelKey(v) ? v : undefined
+}
+
+/** Match ModelFactory dispatch: native SDKs keep their existing controls. */
+export function getReasoningControlMode(
+  provider: Pick<ProviderObject, 'provider' | 'api_type'> | null | undefined
+): 'effort' | 'toggle' | 'local' | undefined {
+  if (!provider) return undefined
+  const id = provider.provider.toLowerCase()
+  if (getProviderApiType(provider) === 'anthropic' || id === 'anthropic') return 'toggle'
+  if (id === 'llamacpp') return 'local'
+  if (id === 'google' || id === 'gemini') return 'toggle'
+  if (id === 'mlx' || id === 'mistral' || id === 'xai') return undefined
+  return 'effort'
+}
+
+/** Generic Chat Completions endpoints opt in only when an effort is chosen. */
+export function buildCompatibleReasoningParams(
+  model: Model | null | undefined
+): Record<string, string> {
+  const level = readBudgetLevel(model)
+  const effort = level ? LEVEL_TO_OPENAI_EFFORT[level] : undefined
+  return effort ? { reasoning_effort: effort } : {}
 }
 
 /**

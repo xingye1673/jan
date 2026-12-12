@@ -85,6 +85,7 @@ import { i18n } from '@/i18n/react-i18next-compat'
 import { useAppState } from '@/hooks/useAppState'
 import { useGeneralSetting } from '@/hooks/useGeneralSetting'
 import { ensureAnthropicHeaders } from '@/lib/remoteModelCatalog'
+import { buildCompatibleReasoningParams } from '@/lib/reasoningProviderOptions'
 
 /**
  * Llama.cpp timings structure from the response
@@ -1410,6 +1411,12 @@ export class ModelFactory {
     provider: ProviderObject,
     parameters: Record<string, unknown> = {}
   ): LanguageModel {
+    // Default omits reasoning_effort entirely. Concrete selections use the
+    // existing custom fetch for Chat Completions (including API key rotation).
+    parameters = {
+      ...parameters,
+      ...buildCompatibleReasoningParams(provider.models?.find((m) => m.id === modelId)),
+    }
     const headers: Record<string, string> = {}
 
     // Add custom headers if specified

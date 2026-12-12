@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReasoningProviderOptions } from '../reasoningProviderOptions'
+import { buildReasoningProviderOptions, buildCompatibleReasoningParams, getReasoningControlMode } from '../reasoningProviderOptions'
 
 const modelWith = (settings: Record<string, unknown>, id?: string) =>
   ({ id, settings }) as unknown as Model
@@ -147,5 +147,38 @@ describe('buildReasoningProviderOptions', () => {
       ).toBeUndefined()
       expect(buildReasoningProviderOptions('openai', modelWith({}))).toBeUndefined()
     })
+  })
+})
+
+describe('compatible reasoning control', () => {
+  it('shows effort for custom OpenAI-compatible providers and OpenRouter', () => {
+    for (const provider of ['omlx', 'my-proxy', 'openrouter', 'openai', 'azure']) {
+      expect(getReasoningControlMode({ provider })).toBe('effort')
+    }
+  })
+
+  it('preserves native controls and follows the Anthropic wire format', () => {
+    expect(getReasoningControlMode({ provider: 'my-proxy', api_type: 'anthropic' })).toBe('toggle')
+    expect(getReasoningControlMode({ provider: 'anthropic' })).toBe('toggle')
+    expect(getReasoningControlMode({ provider: 'gemini' })).toBe('toggle')
+    expect(getReasoningControlMode({ provider: 'llamacpp' })).toBe('local')
+    expect(getReasoningControlMode(undefined)).toBeUndefined()
+    expect(getReasoningControlMode({ provider: 'mlx' })).toBeUndefined()
+  })
+
+  it('omits any reasoning field at default or for unknown levels', () => {
+    expect(buildCompatibleReasoningParams(null)).toEqual({})
+    expect(buildCompatibleReasoningParams(modelWith({}))).toEqual({})
+    for (const value of ['auto', 'unlimited', 'unsupported']) {
+      expect(buildCompatibleReasoningParams(modelWith(budget(value)))).toEqual({})
+    }
+  })
+
+  it('sends only the explicitly selected effort', () => {
+    for (const value of ['low', 'medium', 'high', 'xhigh']) {
+      expect(buildCompatibleReasoningParams(modelWith(budget(value)))).toEqual({
+        reasoning_effort: value,
+      })
+    }
   })
 })

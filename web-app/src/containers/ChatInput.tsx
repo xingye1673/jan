@@ -54,6 +54,7 @@ import {
   type ThinkingBudgetLevelKey,
 } from '@/lib/thinkingBudget'
 import { useReconcileVideoCapability } from '@/hooks/useReconcileVideoCapability'
+import { getReasoningControlMode } from '@/lib/reasoningProviderOptions'
 
 import { useAppState } from '@/hooks/useAppState'
 import { MovingBorder } from './MovingBorder'
@@ -534,6 +535,9 @@ const ChatInput = memo(function ChatInput({
     (state) => state.transferAttachments
   )
   const getProviderByName = useModelProvider((state) => state.getProviderByName)
+  const reasoningControlMode = selectedProvider && selectedModel
+    ? getReasoningControlMode(getProviderByName(selectedProvider) ?? { provider: selectedProvider })
+    : undefined
 
   const ingestingDocs = attachments.some(
     (a) => a.type === 'document' && a.processing
@@ -2594,16 +2598,12 @@ const ChatInput = memo(function ChatInput({
                   )}
 
                 {!effectiveAgentMode &&
-                  (selectedProvider === 'llamacpp' ||
-                    selectedProvider === 'google' ||
-                    selectedProvider === 'gemini' ||
-                    selectedProvider === 'anthropic' ||
-                    selectedProvider === 'openai') &&
+                  reasoningControlMode &&
                   (() => {
                     // The token-budget submenu only applies to local llama.cpp
                     // (budget resolved against live n_ctx). Cloud providers size
                     // their own budget dynamically, so on/off/auto is enough.
-                    const showThinkingBudget = selectedProvider === 'llamacpp'
+                    const showThinkingBudget = reasoningControlMode === 'local'
                     const reasoningValue =
                       (selectedModel?.settings?.reasoning?.controller_props
                         ?.value as 'auto' | 'on' | 'off' | undefined) ?? 'auto'
@@ -2673,7 +2673,7 @@ const ChatInput = memo(function ChatInput({
                     // on/off, no token budget). Reuse the thinking_budget_tokens
                     // level as the effort value; "Default" clears it so the
                     // model uses its own default effort.
-                    if (selectedProvider === 'openai') {
+                    if (reasoningControlMode === 'effort') {
                       const rawEffort =
                         selectedModel?.settings?.thinking_budget_tokens
                           ?.controller_props?.value

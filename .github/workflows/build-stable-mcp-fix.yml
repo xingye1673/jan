@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Alternate Apple Silicon hosted image after repeated runner acquisition failures.
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       JAN_ENGINE_REQUIRE_SIGNING: '0'

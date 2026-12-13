@@ -7,16 +7,6 @@ import {
 
 type ReasoningChoice = 'auto' | 'on' | 'off' | undefined
 
-// OpenAI's reasoning_effort is a discrete level (no token budget). Our shared
-// thinking-budget levels map 1:1; 'unlimited' has no effort equivalent and is
-// treated as "no explicit effort" (model default), matching the UI's Default.
-const LEVEL_TO_OPENAI_EFFORT: Partial<Record<ThinkingBudgetLevelKey, string>> = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-}
-
 // The AI SDK adds budget_tokens on top of max_tokens, so these are safe caps
 // regardless of the request's output limit (Anthropic minimum is 1024).
 const ANTHROPIC_LEVEL_BUDGET_TOKENS: Record<
@@ -55,13 +45,25 @@ export function getReasoningControlMode(
   return 'effort'
 }
 
+export const REASONING_EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh'] as const
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number]
+
+export function readReasoningEffort(model: Model | null | undefined): ReasoningEffort | undefined {
+  const value = model?.settings?.thinking_budget_tokens?.controller_props?.value
+  return REASONING_EFFORTS.find((effort) => effort === value)
+}
+
 /** Generic Chat Completions endpoints opt in only when an effort is chosen. */
 export function buildCompatibleReasoningParams(
-  model: Model | null | undefined
-): Record<string, string> {
-  const level = readBudgetLevel(model)
-  const effort = level ? LEVEL_TO_OPENAI_EFFORT[level] : undefined
-  return effort ? { reasoning_effort: effort } : {}
+  model: Model | null | undefined,
+  providerId?: string
+): Record<string, unknown> {
+  const effort = readReasoningEffort(model)
+  if (!effort) return {}
+  // OpenRouter documents the unified reasoning object, not the legacy
+  // OpenAI top-level effort field.
+  if (providerId?.toLowerCase() === 'openrouter') return { reasoning: { effort } }
+  return { reasoning_effort: effort }
 }
 
 /**
@@ -128,14 +130,14 @@ export function buildReasoningProviderOptions(
   }
 
   if (providerId === 'openai') {
-    // Reasoning models always reason, so 'off' has no universal equivalent;
-    // only a concrete effort level maps ('unlimited' = model default).
+    // Only a concrete effort level maps ('unlimited' = model default).
+    // 'none' requests no reasoning on models that support disabling it.
     // reasoningSummary surfaces the (otherwise hidden) reasoning as summary
     // parts — it requires the Responses API, which model-factory selects when
     // an effort level is set.
-    const effort = level ? LEVEL_TO_OPENAI_EFFORT[level] : undefined
+    const effort = readReasoningEffort(model)
     return effort
-      ? { openai: { reasoningEffort: effort, reasoningSummary: 'auto' } }
+      ? { openai: { reasoningEffort: effort, ...(effort === 'none' ? {} : { reasoningSummary: 'auto' }) } }
       : undefined
   }
 

@@ -47,6 +47,25 @@
     "eta": "{{speed}} t/s · ~{{eta}} left",
     "seconds": "{{seconds}}s",
     "minutes": "{{minutes}}m",
-    "minutesSeconds": "{{minutes}}m {{seconds}}s"
+    "minutesSeconds": "{{minutes}}m {{seconds}}s",
+    "cached": "Cached {{percentage}}%",
+    "fresh": "Newly processed {{percentage}}%"
+  },
+  "reasoningControl": {
+    "auto": "Auto",
+    "none": "Off",
+    "on": "On",
+    "off": "Off",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Extra high",
+    "unlimited": "Unlimited",
+    "label": "Reasoning: {{level}}",
+    "effortLabel": "Reasoning effort: {{level}}",
+    "budget": "Thinking budget",
+    "onHint": "Request reasoning on every turn.",
+    "offHint": "Request reasoning to be disabled.",
+    "autoHint": "Use the model's default reasoning behavior."
   }
 }

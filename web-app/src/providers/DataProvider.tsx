@@ -13,6 +13,7 @@ import { SystemEvent } from '@/types/events'
 import { sweepThreadWorkspaces } from '@/lib/agentTools'
 import { invoke } from '@tauri-apps/api/core'
 import { providerHasRemoteApiKeys, providerRemoteApiKeyChain } from '@/lib/provider-api-keys'
+import { isUnusedRetiredProviderPreset } from '@/lib/retired-provider-presets'
 
 type ProviderCustomHeader = {
   header: string
@@ -63,7 +64,8 @@ async function registerRemoteProvider(provider: ModelProvider) {
 // after a reload the store has none; synchronous consumers (model-factory,
 // presence checks) read provider.api_key, so we repopulate the runtime objects.
 async function seedProviderKeysFromKeyring(
-  providers: ModelProvider[]
+  providers: ModelProvider[],
+  onEmptyKeyring?: (provider: string) => void
 ): Promise<ModelProvider[]> {
   return Promise.all(
     providers.map(async (provider) => {
@@ -72,7 +74,10 @@ async function seedProviderKeysFromKeyring(
         const keys = await invoke<string[]>('get_provider_keys', {
           provider: provider.provider,
         })
-        if (!keys || keys.length === 0) return provider
+        if (!keys || keys.length === 0) {
+          if (Array.isArray(keys)) onEmptyKeyring?.(provider.provider)
+          return provider
+        }
         return {
           ...provider,
           api_key: keys[0],
@@ -95,7 +100,8 @@ async function seedProviderKeysFromKeyring(
 // Applies via updateProvider so it merges over the already-hydrated state.
 async function applyKeyringKeys(): Promise<void> {
   const store = useModelProvider.getState()
-  const seeded = await seedProviderKeysFromKeyring(store.providers)
+  const emptyKeyrings = new Set<string>()
+  const seeded = await seedProviderKeysFromKeyring(store.providers, (name) => emptyKeyrings.add(name))
   for (const p of seeded) {
     const current = store.providers.find((x) => x.provider === p.provider)
     if (p.api_key && p.api_key !== current?.api_key) {
@@ -103,6 +109,15 @@ async function applyKeyringKeys(): Promise<void> {
         api_key: p.api_key,
         api_key_fallbacks: p.api_key_fallbacks,
       })
+    }
+  }
+  // Never remove credentials or configured providers. Prune obsolete default
+  // entries only after a successful keyring read confirms no saved API keys.
+  for (const name of emptyKeyrings) {
+    const current = useModelProvider.getState()
+    const provider = current.providers.find((p) => p.provider === name)
+    if (provider && current.selectedProvider !== name && isUnusedRetiredProviderPreset(provider)) {
+      current.deleteProvider(name)
     }
   }
 }

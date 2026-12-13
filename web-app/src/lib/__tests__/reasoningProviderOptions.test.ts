@@ -174,6 +174,25 @@ describe('compatible reasoning control', () => {
     }
   })
 
+  it('requests disabled reasoning on compatible and official OpenAI endpoints', () => {
+    expect(buildCompatibleReasoningParams(modelWith(budget('none')))).toEqual({
+      reasoning_effort: 'none',
+    })
+    expect(buildReasoningProviderOptions('openai', modelWith(budget('none')))).toEqual({
+      openai: { reasoningEffort: 'none' },
+    })
+  })
+
+  it('uses OpenRouter unified reasoning and leaves auto untouched', () => {
+    expect(buildCompatibleReasoningParams(modelWith(budget('none')), 'openrouter')).toEqual({
+      reasoning: { effort: 'none' },
+    })
+    expect(buildCompatibleReasoningParams(modelWith(budget('high')), 'openrouter')).toEqual({
+      reasoning: { effort: 'high' },
+    })
+    expect(buildCompatibleReasoningParams(modelWith({}), 'openrouter')).toEqual({})
+  })
+
   it('sends only the explicitly selected effort', () => {
     for (const value of ['low', 'medium', 'high', 'xhigh']) {
       expect(buildCompatibleReasoningParams(modelWith(budget(value)))).toEqual({

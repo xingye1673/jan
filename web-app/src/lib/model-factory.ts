@@ -1415,7 +1415,7 @@ export class ModelFactory {
     // existing custom fetch for Chat Completions (including API key rotation).
     parameters = {
       ...parameters,
-      ...buildCompatibleReasoningParams(provider.models?.find((m) => m.id === modelId)),
+      ...buildCompatibleReasoningParams(provider.models?.find((m) => m.id === modelId), provider.provider),
     }
     const headers: Record<string, string> = {}
 

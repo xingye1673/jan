@@ -2,7 +2,6 @@ import { useAppState } from '@/hooks/useAppState'
 import { useCoworkRun } from '@/hooks/useCoworkRun'
 import { Loader } from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
-import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/i18n/react-i18next-compat'
 
@@ -54,6 +53,15 @@ export function PromptProgress({
     promptProgress && promptProgress.total > 0
       ? Math.max(0, Math.min(100, Math.floor((promptProgress.processed / promptProgress.total) * 100)))
       : 0
+
+  // processed includes cache hits; clamp the cache segment to completed work.
+  const processedPercentage = promptProgress && promptProgress.total > 0
+    ? Math.max(0, Math.min(100, (promptProgress.processed / promptProgress.total) * 100))
+    : 0
+  const cachedPercentage = promptProgress && promptProgress.total > 0
+    ? Math.max(0, Math.min(processedPercentage, ((promptProgress.cache || 0) / promptProgress.total) * 100))
+    : 0
+  const freshPercentage = processedPercentage - cachedPercentage
 
   const showReading =
     promptProgress &&
@@ -113,7 +121,28 @@ export function PromptProgress({
         )}
       </div>
       {showReading && !loadingModel && (
-        <Progress value={percentage} className="h-1 bg-secondary/60" />
+        <div
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percentage}
+          data-slot="progress"
+          className="flex h-1 w-full overflow-hidden rounded-full bg-secondary/60"
+        >
+          <div
+            data-slot="progress-cache"
+            className="h-full shrink-0 bg-blue-500"
+            style={{ width: `${cachedPercentage}%` }}
+            title={t('chat:prefill.cached', { percentage: Math.floor(cachedPercentage) })}
+          />
+          <div
+            data-slot="progress-indicator"
+            className="h-full shrink-0 bg-primary"
+            style={{ width: `${freshPercentage}%` }}
+            title={t('chat:prefill.fresh', { percentage: Math.floor(freshPercentage) })}
+          />
+        </div>
       )}
     </div>
   )

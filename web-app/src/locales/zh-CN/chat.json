@@ -47,6 +47,25 @@
     "eta": "{{speed}} t/s · 约 {{eta}}",
     "seconds": "{{seconds}} 秒",
     "minutes": "{{minutes}} 分",
-    "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒"
+    "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+    "cached": "缓存 {{percentage}}%",
+    "fresh": "新处理 {{percentage}}%"
+  },
+  "reasoningControl": {
+    "auto": "自动",
+    "none": "关闭",
+    "on": "开启",
+    "off": "关闭",
+    "low": "低",
+    "medium": "中",
+    "high": "高",
+    "xhigh": "极高",
+    "unlimited": "不限",
+    "label": "推理：{{level}}",
+    "effortLabel": "推理等级：{{level}}",
+    "budget": "思考预算",
+    "onHint": "每次请求开启推理。",
+    "offHint": "请求关闭推理。",
+    "autoHint": "使用模型默认推理行为。"
   }
 }

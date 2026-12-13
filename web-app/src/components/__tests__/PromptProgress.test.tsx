@@ -10,6 +10,11 @@ vi.mock('@/hooks/useAppState', () => ({
   useAppState: vi.fn(),
 }))
 
+vi.mock('@/hooks/useCoworkRun', () => ({
+  useCoworkRun: (selector: (state: { loadingModels: object; modelLoadProgress: object }) => unknown) =>
+    selector({ loadingModels: {}, modelLoadProgress: {} }),
+}))
+
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => undefined,
 }))
@@ -82,6 +87,34 @@ describe('PromptProgress', () => {
     renderProgress()
     expect(screen.queryByText(/t\/s/)).toBeNull()
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
+  })
+
+  it('renders cached tokens in blue separately from new work', () => {
+    mockUseAppState.mockImplementation((selector) =>
+      selector({
+        promptProgress: { cache: 6000, processed: 8000, time_ms: 2000, total: 10000 },
+        loadingModel: false,
+      })
+    )
+    const { container } = renderProgress()
+    const cached = container.querySelector<HTMLElement>('[data-slot="progress-cache"]')
+    const fresh = container.querySelector<HTMLElement>('[data-slot="progress-indicator"]')
+    expect(cached).toHaveClass('bg-blue-500')
+    expect(cached?.style.width).toBe('60%')
+    expect(fresh?.style.width).toBe('20%')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '80')
+  })
+
+  it('clamps an oversized cache count to processed tokens', () => {
+    mockUseAppState.mockImplementation((selector) =>
+      selector({
+        promptProgress: { cache: 900, processed: 500, time_ms: 100, total: 1000 },
+        loadingModel: false,
+      })
+    )
+    const { container } = renderProgress()
+    expect(container.querySelector<HTMLElement>('[data-slot="progress-cache"]')?.style.width).toBe('50%')
+    expect(container.querySelector<HTMLElement>('[data-slot="progress-indicator"]')?.style.width).toBe('0%')
   })
 
   it('should show load percentage while loading model', () => {

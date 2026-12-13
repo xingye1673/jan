@@ -54,7 +54,7 @@ import {
   type ThinkingBudgetLevelKey,
 } from '@/lib/thinkingBudget'
 import { useReconcileVideoCapability } from '@/hooks/useReconcileVideoCapability'
-import { getReasoningControlMode } from '@/lib/reasoningProviderOptions'
+import { getReasoningControlMode, readReasoningEffort, REASONING_EFFORTS } from '@/lib/reasoningProviderOptions'
 
 import { useAppState } from '@/hooks/useAppState'
 import { MovingBorder } from './MovingBorder'
@@ -2669,30 +2669,11 @@ const ChatInput = memo(function ChatInput({
                       selectModelProvider(selectedProvider, selectedModel.id)
                     }
 
-                    // OpenAI reasoning models expose a discrete effort (no
-                    // on/off, no token budget). Reuse the thinking_budget_tokens
-                    // level as the effort value; "Default" clears it so the
-                    // model uses its own default effort.
+                    // Reuse the model's saved effort setting. Auto clears it;
+                    // none explicitly requests disabled reasoning.
                     if (reasoningControlMode === 'effort') {
-                      const rawEffort =
-                        selectedModel?.settings?.thinking_budget_tokens
-                          ?.controller_props?.value
-                      const currentEffort =
-                        isThinkingBudgetLevelKey(rawEffort) &&
-                        rawEffort !== 'unlimited'
-                          ? rawEffort
-                          : undefined
-                      const EFFORTS: ThinkingBudgetLevelKey[] = [
-                        'low',
-                        'medium',
-                        'high',
-                        'xhigh',
-                      ]
-                      const effortLabel = currentEffort
-                        ? THINKING_BUDGET_LEVELS.find(
-                            (l) => l.key === currentEffort
-                          )!.label
-                        : 'Default'
+                      const currentEffort = readReasoningEffort(selectedModel)
+                      const effortLabel = t(`chat:reasoningControl.${currentEffort ?? 'auto'}`)
                       return (
                         <DropdownMenu>
                           <Tooltip>
@@ -2701,20 +2682,21 @@ const ChatInput = memo(function ChatInput({
                                 <Button
                                   variant="ghost"
                                   size="icon-xs"
-                                  aria-label={`Reasoning effort: ${effortLabel}`}
+                                  aria-label={t('chat:reasoningControl.effortLabel', { level: effortLabel })}
                                 >
                                   <IconBrain
                                     size={18}
                                     className={cn(
                                       'text-muted-foreground',
-                                      currentEffort && 'text-primary'
+                                      currentEffort && currentEffort !== 'none' && 'text-primary',
+                                      currentEffort === 'none' && 'opacity-50'
                                     )}
                                   />
                                 </Button>
                               </DropdownMenuTrigger>
                             </TooltipTrigger>
                             <TooltipContent>
-                              <p>Reasoning effort: {effortLabel}</p>
+                              <p>{t('chat:reasoningControl.effortLabel', { level: effortLabel })}</p>
                             </TooltipContent>
                           </Tooltip>
                           <DropdownMenuContent align="start">
@@ -2723,14 +2705,14 @@ const ChatInput = memo(function ChatInput({
                                 clearModelSetting('thinking_budget_tokens')
                               }
                             >
-                              Default
+                              {t('chat:reasoningControl.auto')}
                               {!currentEffort && (
                                 <span className="ml-auto text-xs text-muted-foreground">
                                   ✓
                                 </span>
                               )}
                             </DropdownMenuItem>
-                            {EFFORTS.map((key) => (
+                            {REASONING_EFFORTS.map((key) => (
                               <DropdownMenuItem
                                 key={key}
                                 onClick={() =>
@@ -2742,11 +2724,7 @@ const ChatInput = memo(function ChatInput({
                                   )
                                 }
                               >
-                                {
-                                  THINKING_BUDGET_LEVELS.find(
-                                    (l) => l.key === key
-                                  )!.label
-                                }
+                                {t(`chat:reasoningControl.${key}`)}
                                 {currentEffort === key && (
                                   <span className="ml-auto text-xs text-muted-foreground">
                                     ✓
@@ -2765,18 +2743,8 @@ const ChatInput = memo(function ChatInput({
                         'dropdown',
                         value
                       )
-                    const label =
-                      reasoningValue === 'on'
-                        ? 'On'
-                        : reasoningValue === 'off'
-                          ? 'Off'
-                          : 'Auto'
-                    const tooltipText =
-                      reasoningValue === 'on'
-                        ? 'Reasoning forced on for every request.'
-                        : reasoningValue === 'off'
-                          ? 'Reasoning disabled for every request.'
-                          : "Reasoning uses the model's default."
+                    const label = t(`chat:reasoningControl.${reasoningValue}`)
+                    const tooltipText = t(`chat:reasoningControl.${reasoningValue}Hint`)
 
                     // Stored as a symbolic level, not an absolute token count:
                     // the live context size (post auto-fit) is only known once
@@ -2798,9 +2766,7 @@ const ChatInput = memo(function ChatInput({
                         'dropdown',
                         level
                       )
-                    const currentBudgetLabel = THINKING_BUDGET_LEVELS.find(
-                      (l) => l.key === currentBudgetLevel
-                    )!.label
+                    const currentBudgetLabel = t(`chat:reasoningControl.${currentBudgetLevel}`)
                     // Best-effort preview only; the request-time value may
                     // differ once the model is loaded and fit settles n_ctx.
                     const approxContextSize =
@@ -2814,7 +2780,7 @@ const ChatInput = memo(function ChatInput({
                               <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`Reasoning: ${label}`}
+                                aria-label={t('chat:reasoningControl.label', { level: label })}
                               >
                                 <IconBrain
                                   size={18}
@@ -2833,7 +2799,7 @@ const ChatInput = memo(function ChatInput({
                         </Tooltip>
                         <DropdownMenuContent align="start">
                           <DropdownMenuItem onClick={() => setReasoning('auto')}>
-                            Auto
+                            {t('chat:reasoningControl.auto')}
                             {reasoningValue === 'auto' && (
                               <span className="ml-auto text-xs text-muted-foreground">
                                 ✓
@@ -2841,7 +2807,7 @@ const ChatInput = memo(function ChatInput({
                             )}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => setReasoning('on')}>
-                            On
+                            {t('chat:reasoningControl.on')}
                             {reasoningValue === 'on' && (
                               <span className="ml-auto text-xs text-muted-foreground">
                                 ✓
@@ -2849,7 +2815,7 @@ const ChatInput = memo(function ChatInput({
                             )}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => setReasoning('off')}>
-                            Off
+                            {t('chat:reasoningControl.off')}
                             {reasoningValue === 'off' && (
                               <span className="ml-auto text-xs text-muted-foreground">
                                 ✓
@@ -2861,7 +2827,7 @@ const ChatInput = memo(function ChatInput({
                               <DropdownMenuSeparator />
                               <DropdownMenuSub>
                                 <DropdownMenuSubTrigger>
-                                  <span className="flex-1">Thinking Budget</span>
+                                  <span className="flex-1">{t('chat:reasoningControl.budget')}</span>
                                   <span className="text-xs text-muted-foreground">
                                     {currentBudgetLabel}
                                   </span>
@@ -2884,7 +2850,7 @@ const ChatInput = memo(function ChatInput({
                                         className="gap-2"
                                       >
                                         <span className="flex-1">
-                                          {level.label}
+                                          {t(`chat:reasoningControl.${level.key}`)}
                                         </span>
                                         <span className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                                           {approxTokens === -1

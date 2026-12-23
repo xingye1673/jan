@@ -1,38 +1,54 @@
-name: Temporary oMLX DLL smoke build
+name: TrafficMonitor oMLX x64
 on:
   push:
     branches:
       - 'dot/trafficmonitor-omlx-ci-20261223'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  smoke:
+  build:
     runs-on: windows-2022
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Build x64 DLL using MSVC
+      - name: Fetch pinned JSON dependency
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vendor/nlohmann | Out-Null
+          Invoke-WebRequest https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp -OutFile vendor/nlohmann/json.hpp
+          Invoke-WebRequest https://raw.githubusercontent.com/nlohmann/json/v3.11.3/LICENSE.MIT -OutFile THIRD_PARTY-json.txt
+      - name: Compile and test parser
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs) { throw 'MSVC not found' }
           $env:VCVARS = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
-          @'
-          @echo off
-          call "%VCVARS%" || exit /b 1
-          mkdir out
-          cl /nologo /LD /MT /EHsc ci-smoke.cpp /link /OUT:out\ci-smoke.dll || exit /b 1
-          dumpbin /headers out\ci-smoke.dll || exit /b 1
-          dumpbin /exports out\ci-smoke.dll || exit /b 1
-          '@ | Set-Content -Encoding ascii build-smoke.cmd
-          cmd.exe /c build-smoke.cmd
+          cmd.exe /c build.cmd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test DLL with local mock oMLX API
+        shell: pwsh
+        run: |
+          $config = Join-Path $env:LOCALAPPDATA 'TrafficMonitor-oMLX'
+          New-Item -ItemType Directory -Force $config | Out-Null
+          '{"base":"http://127.0.0.1:18765","key_dpapi":"","width":410,"interval":1000}' | Set-Content -Encoding ascii (Join-Path $config 'settings.json')
+          $server = Start-Process python -ArgumentList 'mock.py' -PassThru
+          try {
+            Start-Sleep -Seconds 2
+            & build/smoke_host.exe (Join-Path $PWD 'out/TrafficMonitor-oMLX.dll')
+            if ($LASTEXITCODE -ne 0) { throw "DLL smoke test failed: $LASTEXITCODE" }
+          } finally {
+            Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+            Remove-Item $config -Recurse -Force
+          }
+      - name: Package DLL
+        shell: pwsh
+        run: |
+          Get-FileHash out/TrafficMonitor-oMLX.dll -Algorithm SHA256 | Format-List | Out-String | Set-Content out/SHA256.txt
+          Remove-Item out/*.lib,out/*.exp -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-x64-ci-smoke
-          path: out/ci-smoke.dll
+          name: TrafficMonitor-oMLX-v0.1.0-x64
+          path: out/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14

@@ -1,0 +1,5 @@
+#define IDD_SETTINGS 101
+#define IDC_URL 1001
+#define IDC_KEY 1002
+#define IDC_REFRESH 1003
+#define IDC_WIDTH 1004

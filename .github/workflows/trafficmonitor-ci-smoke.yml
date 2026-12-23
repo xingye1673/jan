@@ -31,7 +31,7 @@ jobs:
         run: |
           $config = Join-Path $env:LOCALAPPDATA 'TrafficMonitor-oMLX'
           New-Item -ItemType Directory -Force $config | Out-Null
-          '{"base":"http://127.0.0.1:18765","key_dpapi":"","width":380,"interval":1000,"carousel_seconds":3}' | Set-Content -Encoding ascii (Join-Path $config 'settings.json')
+          '{"base":"http://127.0.0.1:18765","key_dpapi":"","width":300,"interval":1000,"carousel_seconds":3}' | Set-Content -Encoding ascii (Join-Path $config 'settings.json')
           $server = Start-Process python -ArgumentList 'mock.py' -PassThru
           try {
             Start-Sleep -Seconds 2
@@ -48,7 +48,7 @@ jobs:
           Remove-Item out/*.lib,out/*.exp -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
-          name: TrafficMonitor-oMLX-v0.2.0-x64
+          name: TrafficMonitor-oMLX-v0.3.0-x64
           path: out/
           if-no-files-found: error
           retention-days: 14

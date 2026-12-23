@@ -14,5 +14,7 @@ int main(){
  a["active_models"]["models"].erase(1);v=parse_view(s,a);c.update(v,13000);assert(v.rows[c.index(v)].model=="Model-A");
  v=parse_view(s,J());c.update(v,14000);assert(v.limited&&v.rows.empty()&&c.selected.empty());
  v=parse_view(J::parse(R"({"status":"error"})"),a);assert(!v.online);
+ assert(compact_number(12200)=="12.2K"&&compact_number(35)=="35"&&compact_number(1100000)=="1.1M");
+ assert(token_pair(11800,12200)=="11.8/12.2K"&&token_pair(250,12200)=="250/12.2K");
  std::cout<<"Request parsing and carousel fixtures passed\n";
 }

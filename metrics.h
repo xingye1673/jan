@@ -8,6 +8,8 @@
 #include <vector>
 #include <map>
 #include <limits>
+#include <sstream>
+#include <iomanip>
 using J=nlohmann::json;
 inline const J& field(const J& a,const char* k){static const J nil;auto it=a.is_object()?a.find(k):a.end();return it==a.end()?nil:*it;}
 inline std::optional<double> num(const J& a,const char* k){const auto& v=field(a,k);if(!v.is_number())return {};double n=v.get<double>();return std::isfinite(n)&&n>=0?std::optional<double>(n):std::nullopt;}
@@ -88,3 +90,15 @@ struct Carousel {
  }
  void tick(const View& v,int seconds,int64_t now){if(seconds>0&&v.rows.size()>1&&now-since>=int64_t(seconds)*1000)step(v,1,now);}
 };
+
+inline std::string one_decimal(double n){std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<n;auto s=o.str();if(s.size()>2&&s.substr(s.size()-2)==".0")s.resize(s.size()-2);return s;}
+inline std::string compact_number(double n){
+ if(n>=999950)return one_decimal(n/1000000)+"M";
+ if(n>=999.95)return one_decimal(n/1000)+"K";
+ return one_decimal(n<10?n:std::round(n));
+}
+inline std::string token_pair(double processed,double total){
+ double scale=total>=999950?1000000:total>=999.95?1000:1;
+ if(scale>1&&processed>=scale) return one_decimal(processed/scale)+"/"+one_decimal(total/scale)+(scale==1000000?"M":"K");
+ return compact_number(processed)+"/"+compact_number(total);
+}

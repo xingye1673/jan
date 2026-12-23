@@ -1,0 +1,38 @@
+name: Temporary oMLX DLL smoke build
+on:
+  push:
+    branches:
+      - 'dot/trafficmonitor-omlx-ci-20261223'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build x64 DLL using MSVC
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC not found' }
+          $env:VCVARS = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          @'
+          @echo off
+          call "%VCVARS%" || exit /b 1
+          mkdir out
+          cl /nologo /LD /MT /EHsc ci-smoke.cpp /link /OUT:out\ci-smoke.dll || exit /b 1
+          dumpbin /headers out\ci-smoke.dll || exit /b 1
+          dumpbin /exports out\ci-smoke.dll || exit /b 1
+          '@ | Set-Content -Encoding ascii build-smoke.cmd
+          cmd.exe /c build-smoke.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-ci-smoke
+          path: out/ci-smoke.dll
+          if-no-files-found: error
+          retention-days: 1

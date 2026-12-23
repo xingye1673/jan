@@ -28,7 +28,7 @@ static std::string narrow(const std::wstring& s){
  WideCharToMultiByte(CP_UTF8,0,s.data(),(int)s.size(),o.data(),n,nullptr,nullptr);return o;
 }
 static std::wstring trim(std::wstring s){auto a=s.find_first_not_of(L" \t\r\n");if(a==std::wstring::npos)return {};return s.substr(a,s.find_last_not_of(L" \t\r\n")-a+1);}
-struct Config {std::wstring base,key;int interval=1000,width=410;};
+struct Config {std::wstring base,key;int interval=1000,width=380,carousel=3;};
 struct Address{std::wstring host,path;INTERNET_PORT port=0;bool tls=false;};
 static bool address(std::wstring base,Address& a){
  base=trim(base); if(base.empty()||base.size()>2048||base.find_first_of(L"\r\n?#")!=std::wstring::npos)return false;
@@ -56,17 +56,17 @@ static std::wstring decrypt(const std::string& s){
  DATA_BLOB in{(DWORD)raw.size(),raw.data()},out{};if(!CryptUnprotectData(&in,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&out))throw std::runtime_error("DPAPI failed");
  std::string plain(reinterpret_cast<char*>(out.pbData),out.cbData);SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);auto result=widen(plain);SecureZeroMemory(plain.data(),plain.size());return result;
 }
-static Config loadConfig(){Config c;try{std::ifstream in(configPath());if(!in)return c;auto j=J::parse(in);c.base=widen(str(j,"base"));c.interval=(int)std::clamp(val(j,"interval"),500.0,30000.0);c.width=(int)std::clamp(val(j,"width"),320.0,650.0);c.key=decrypt(str(j,"key_dpapi"));}catch(...){ }return c;}
+static Config loadConfig(){Config c;try{std::ifstream in(configPath());if(!in)return c;auto j=J::parse(in);c.base=widen(str(j,"base"));c.interval=(int)std::clamp(val(j,"interval"),500.0,30000.0);c.width=(int)std::clamp(val(j,"width"),320.0,650.0);if(auto seconds=num(j,"carousel_seconds"))c.carousel=(int)std::clamp(*seconds,0.,60.);c.key=decrypt(str(j,"key_dpapi"));}catch(...){ }return c;}
 static bool saveConfig(const Config& c){
  try{auto p=configPath();fs::create_directories(p.parent_path());auto temp=p;temp+=L".tmp";
- J j={{"base",narrow(c.base)},{"interval",c.interval},{"width",c.width},{"key_dpapi",encrypt(c.key)}};
+ J j={{"base",narrow(c.base)},{"interval",c.interval},{"width",c.width},{"carousel_seconds",c.carousel},{"key_dpapi",encrypt(c.key)}};
  {std::ofstream out(temp,std::ios::binary|std::ios::trunc);out<<j.dump(2);out.flush();if(!out)return false;}
  return MoveFileExW(temp.c_str(),p.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;}catch(...){return false;}
 }
 struct HttpHandle{HINTERNET h=nullptr;explicit HttpHandle(HINTERNET p):h(p){}~HttpHandle(){if(h)WinHttpCloseHandle(h);}HttpHandle(const HttpHandle&)=delete;};
 struct Reply{DWORD code=0,error=0;J json;};
 static Reply get(const Address& a,const std::wstring& key,const wchar_t* endpoint){
- Reply r;HttpHandle session(WinHttpOpen(L"TrafficMonitor-oMLX/0.1",WINHTTP_ACCESS_TYPE_NO_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0));
+ Reply r;HttpHandle session(WinHttpOpen(L"TrafficMonitor-oMLX/0.2",WINHTTP_ACCESS_TYPE_NO_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0));
  if(!session.h){r.error=GetLastError();return r;}
  WinHttpSetTimeouts(session.h,1800,1800,1800,2200);
  HttpHandle conn(WinHttpConnect(session.h,a.host.c_str(),a.port,0));if(!conn.h){r.error=GetLastError();return r;}
@@ -82,7 +82,7 @@ static Reply get(const Address& a,const std::wstring& key,const wchar_t* endpoin
  r.json=J::parse(body,nullptr,false);return r;
 }
 struct State{
- std::mutex mu;std::condition_variable cv;Config cfg;View view;uint64_t revision=0;std::atomic<bool> started{false};
+ std::mutex mu;std::condition_variable cv;Config cfg;View view;Carousel carousel;uint64_t revision=0;std::atomic<bool> started{false};
  State():cfg(loadConfig()){}
 };
 static State& state(){static State* s=new State;return *s;}
@@ -93,10 +93,9 @@ static std::string errorText(const Reply& r){
  return "Invalid JSON";
 }
 static void worker(){
- State& s=state();CacheTracker cache;uint64_t last=~uint64_t(0);
+ State& s=state();
  for(;;){
   Config c;uint64_t rev;{std::lock_guard l(s.mu);c=s.cfg;rev=s.revision;}
-  if(rev!=last){cache=CacheTracker{};last=rev;}
   View v;
   try{
    Address a;
@@ -106,12 +105,12 @@ static void worker(){
     Reply status=get(a,c.key,L"/api/status");
     if(status.code==200&&!status.error&&status.json.is_object()){
      Reply activity=get(a,c.key,L"/admin/api/activity");
-     v=parse_view(status.json,activity.code==200&&!activity.error?activity.json:J(),cache);
+     v=parse_view(status.json,activity.code==200&&!activity.error?activity.json:J());
      if(v.online&&!v.live)v.error="Live activity unavailable: "+errorText(activity);
     }else v.error=errorText(status);
    }
   }catch(...){v=View{};v.error="Monitor error";}
-  std::unique_lock l(s.mu);if(rev==s.revision)s.view=std::move(v);
+  std::unique_lock l(s.mu);if(rev==s.revision){s.carousel.update(v,duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());s.view=std::move(v);}
   s.cv.wait_for(l,milliseconds(c.interval),[&]{return rev!=s.revision;});
  }
 }
@@ -125,40 +124,76 @@ static void start(){
   try{std::thread(worker).detach();}catch(...){s.started=false;}
  }
 }
-static View snapshot(){auto& s=state();std::lock_guard l(s.mu);return s.view;}
+static int64_t nowMs(){return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();}
+struct Snapshot { View v; size_t selected=0; };
+static Snapshot snapshot(){auto& s=state();std::lock_guard l(s.mu);s.carousel.tick(s.view,s.cfg.carousel,nowMs());return {s.view,s.carousel.index(s.view)}; }
 static std::wstring number(double v,int decimals=0){std::wostringstream o;o<<std::fixed<<std::setprecision(decimals)<<v;return o.str();}
 static std::wstring compact(double v){if(v>=1e6)return number(v/1e6,1)+L"M";if(v>=1000)return number(v/1000,v>=10000?0:1)+L"k";return number(v,v>0&&v<10?1:0);}
 static std::wstring rate(std::optional<double> v){return v?compact(*v):L"—";}
 static std::wstring modelShort(const std::string& m){auto x=widen(m);auto i=x.find_last_of(L"/\\");if(i!=std::wstring::npos)x=x.substr(i+1);return x;}
-static std::wstring label(const View& v){
- if(!v.online)return v.error.empty()?L"oMLX · 连接中":L"oMLX · "+widen(v.error);
- const auto& models=v.activeModels.empty()?v.loaded:v.activeModels;
- std::wstring out=L"oMLX";
- if(!models.empty()){out+=L" · "+modelShort(models[0]);if(models.size()>1)out+=L" +"+std::to_wstring(models.size()-1);}
- else if(v.loading)out+=L" · 加载中";else out+=L" · 空闲";
+static std::wstring shortModel(std::string m){
+ auto s=modelShort(m);
+ for(auto marker:{L"-INT4",L"-INT8",L"-GPTQ",L"-AWQ",L"-GGUF",L"-MLX",L"-oQ",L"-Q4_",L"-Q5_",L"-Q6_",L"-Q8_"}){
+  auto i=s.find(marker);if(i!=std::wstring::npos&&i>5)s=s.substr(0,i);
+ }
+ return s;
+}
+static const Request* current(const Snapshot& s){return s.selected<s.v.rows.size()?&s.v.rows[s.selected]:nullptr;}
+static std::wstring etaText(std::optional<double> eta){
+ if(!eta)return L"—";double d=std::clamp(*eta,0.,86400.);
+ if(d<60)return L"≈"+number(std::ceil(d))+L"s";if(d<3600)return L"≈"+number(std::floor(d/60))+L"m"+number(std::fmod(d,60))+L"s";
+ return L"≈"+number(d/3600,1)+L"h";
+}
+static std::wstring label(const Snapshot& snap){
+ auto& v=snap.v;if(!v.online)return v.error.empty()?L"连接中":widen(v.error);
+ if(auto* q=current(snap))return shortModel(q->model);
+ if(v.loading)return L"加载中";if(v.active>0||v.waiting>0)return L"活动请求 "+number(v.active)+L" / 排队 "+number(v.waiting);
+ return L"空闲";
+}
+static std::wstring summary(const Snapshot& s){
+ const auto* q=current(s);if(!q)return L"";
+ int pos=0,n=0,p=0,d=0,wait=0;
+ for(size_t i=0;i<s.v.rows.size();i++){const auto& r=s.v.rows[i];if(r.model!=q->model)continue;n++;if(i==s.selected)pos=n;
+  if(r.phase==Phase::Prefill)p++;else if(r.phase==Phase::Decode)d++;else wait++;
+ }
+ for(auto& m:s.v.models)if(m.name==q->model)wait=std::max(wait,(int)m.waiting);
+ std::wstring out=std::to_wstring(pos)+L"/"+std::to_wstring(n)+L" · P"+std::to_wstring(p)+L" D"+std::to_wstring(d);
+ if(wait)out+=L" Q"+std::to_wstring(wait);
+ int other=0;for(auto& m:s.v.models)if(m.name!=q->model&&(m.active>0||m.waiting>0))other++;
+ if(other)out+=L" +"+std::to_wstring(other)+L"M";
  return out;
 }
-static std::wstring tooltip(const View& v){
- std::wstring s=label(v);if(!v.online)return s+L"\n在插件管理中打开设置，输入地址及 API Key。";
- s+=L"\n版本 "+widen(v.version)+L" | 活跃 "+number(v.active)+L" | 排队 "+number(v.waiting);
- if(v.limited)s+=L"\n"+widen(v.error)+L"\n实时明细不可用；以下是会话统计。";
- if(v.mem>0)s+=L"\n模型内存 "+number(v.mem/1073741824.,1)+L" GiB"+(v.memMax>0?L" / "+number(v.memMax/1073741824.,1)+L" GiB":L"");
- if(v.sessionHit)s+=L"\n会话缓存："+number(*v.sessionHit,1)+L"% ("+compact(v.cacheTokens)+L" / "+compact(v.promptTokens)+L" tokens)";
- if(v.recentHit)s+=L"\n最近完成请求："+number(*v.recentHit,1)+L"% ("+compact(v.recentCache)+L" / "+compact(v.recentPrompt)+L")";
- if(v.liveHit)s+=L"\n当前预填充缓存："+number(*v.liveHit,1)+L"%";
- else if(v.prefill)s+=L"\n当前请求的缓存 token 数未由接口提供。";
- if(v.historyPrefill||v.historyDecode)s+=L"\n会话均速 P "+rate(v.historyPrefill)+L" / D "+rate(v.historyDecode)+L" t/s";
- for(size_t i=0;i<v.rows.size()&&i<12;i++){auto& r=v.rows[i];s+=L"\n"+modelShort(r.model)+L" · "+(r.prefill?L"P ":L"D ")+rate(r.rate)+L" t/s";
- if(r.prefill&&r.total>0)s+=L" "+number(std::clamp(r.processed/r.total*100,0.,100.))+L"% "+compact(r.processed)+L"/"+compact(r.total);
- if(!r.prefill)s+=L" 已输出 "+compact(r.generated);}
- if(v.rows.size()>12)s+=L"\n…";
+static std::wstring rowStatus(const Request& r){
+ std::wstring s;
+ if(r.phase==Phase::Waiting)s=L"排队 "+(r.age?number(*r.age)+L"s":L"");
+ else if(r.phase==Phase::Prefill){
+  s=L"P "+(r.total>0?number(std::clamp(r.processed/r.total*100,0.,100.))+L"%":L"—")+L" · "+rate(r.rate)+L" t/s · "+etaText(r.eta);
+  if(r.total>0)s+=L" · "+compact(r.processed)+L"/"+compact(r.total);
+ }else s=L"D "+rate(r.rate)+L" t/s · ↑"+compact(r.generated)+L" tok";
+ if(auto hit=r.hit())s+=L" · C"+number(*hit,1)+L"% ("+compact(*r.cached)+L"/"+compact(*r.cacheTotal)+L")";
  return s;
+}
+static std::wstring tooltip(const Snapshot& s){
+ const auto& v=s.v;
+ if(!v.online)return label(s)+L"\n双击设置，检查服务器地址与 API Key。";
+ std::wstring out=L"活跃 "+number(v.active)+L" · 排队 "+number(v.waiting);
+ if(v.limited)out+=L"\n实时明细不可用；检查是否使用主 API Key。";
+ if(v.rows.empty())return out+(v.loading?L"\n加载中":L"\n无可见活动请求");
+ size_t rows=0;for(auto& m:v.models){
+  bool shown=false;for(size_t i=0;i<v.rows.size()&&rows<24;i++)if(v.rows[i].model==m.name){
+   if(!shown){out+=L"\n"+modelShort(m.name);shown=true;}
+   auto& r=v.rows[i];out+=L"\n"+std::wstring(i==s.selected?L"  ▸ ":L"    ")+rowStatus(r);++rows;
+  }
+ }
+ if(v.rows.size()>rows)out+=L"\n…";
+ out+=L"\n滚轮切换请求 · 双击设置";
+ return out;
 }
 static std::wstring editText(HWND w,int id){int n=GetWindowTextLengthW(GetDlgItem(w,id));std::wstring s(n+1,L'\0');GetDlgItemTextW(w,id,s.data(),n+1);s.resize(n);return s;}
 static INT_PTR CALLBACK settingsProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_INITDIALOG){
   auto* c=reinterpret_cast<Config*>(lp);SetWindowLongPtrW(w,DWLP_USER,(LONG_PTR)c);
-  SetDlgItemTextW(w,IDC_URL,c->base.c_str());SetDlgItemTextW(w,IDC_KEY,c->key.c_str());SetDlgItemInt(w,IDC_REFRESH,c->interval,FALSE);SetDlgItemInt(w,IDC_WIDTH,c->width,FALSE);
+  SetDlgItemTextW(w,IDC_URL,c->base.c_str());SetDlgItemTextW(w,IDC_KEY,c->key.c_str());SetDlgItemInt(w,IDC_REFRESH,c->interval,FALSE);SetDlgItemInt(w,IDC_WIDTH,c->width,FALSE);SetDlgItemInt(w,IDC_CAROUSEL,c->carousel,FALSE);
   SendDlgItemMessageW(w,IDC_URL,EM_SETLIMITTEXT,2048,0);SendDlgItemMessageW(w,IDC_KEY,EM_SETLIMITTEXT,4096,0);return TRUE;
  }
  if(msg==WM_COMMAND){
@@ -166,9 +201,9 @@ static INT_PTR CALLBACK settingsProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
   if(LOWORD(wp)==IDOK){
    auto* c=reinterpret_cast<Config*>(GetWindowLongPtrW(w,DWLP_USER));Config next;
    next.base=trim(editText(w,IDC_URL));next.key=trim(editText(w,IDC_KEY));Address a;
-   BOOL b1,b2;next.interval=(int)GetDlgItemInt(w,IDC_REFRESH,&b1,FALSE);next.width=(int)GetDlgItemInt(w,IDC_WIDTH,&b2,FALSE);
-   if(!address(next.base,a)||next.key.find_first_of(L"\r\n")!=std::wstring::npos||!b1||!b2||next.interval<500||next.interval>30000||next.width<320||next.width>650){
-    MessageBoxW(w,L"请输入有效的 http/https 地址、500–30000 ms 间隔、320–650 px 宽度。",L"oMLX Monitor",MB_OK|MB_ICONWARNING);return TRUE;}
+   BOOL b1,b2,b3;next.interval=(int)GetDlgItemInt(w,IDC_REFRESH,&b1,FALSE);next.width=(int)GetDlgItemInt(w,IDC_WIDTH,&b2,FALSE);next.carousel=(int)GetDlgItemInt(w,IDC_CAROUSEL,&b3,FALSE);
+   if(!address(next.base,a)||next.key.find_first_of(L"\r\n")!=std::wstring::npos||!b1||!b2||!b3||next.carousel<0||next.carousel>60||next.interval<500||next.interval>30000||next.width<320||next.width>650){
+    MessageBoxW(w,L"请输入有效的 http/https 地址、500–30000 ms 间隔、320–650 px 宽度、0–60 秒轮播间隔。",L"oMLX Monitor",MB_OK|MB_ICONWARNING);return TRUE;}
    if(!saveConfig(next)){MessageBoxW(w,L"无法保存设置或加密 Key。请检查本地配置目录权限。",L"oMLX Monitor",MB_OK|MB_ICONERROR);return TRUE;}
    *c=std::move(next);EndDialog(w,IDOK);return TRUE;
   }
@@ -178,7 +213,7 @@ static INT_PTR CALLBACK settingsProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
 static ITMPlugin::OptionReturn showOptions(HWND parent){
  Config c;auto& s=state();{std::lock_guard l(s.mu);c=s.cfg;}
  if(DialogBoxParamW(module,MAKEINTRESOURCEW(IDD_SETTINGS),parent,settingsProc,(LPARAM)&c)!=IDOK)return ITMPlugin::OR_OPTION_UNCHANGED;
- {std::lock_guard l(s.mu);s.cfg=std::move(c);s.revision++;s.view=View{};}s.cv.notify_one();start();return ITMPlugin::OR_OPTION_CHANGED;
+ {std::lock_guard l(s.mu);s.cfg=std::move(c);s.revision++;s.view=View{};s.carousel.reset();}s.cv.notify_one();start();return ITMPlugin::OR_OPTION_CHANGED;
 }
 static void drawText(HDC dc,const std::wstring& s,int x,int y,int w,int h,COLORREF color,UINT align=DT_LEFT){
  if(w<=0||h<=0)return;RECT r{x,y,x+w,y+h};SetTextColor(dc,color);DrawTextW(dc,s.c_str(),(int)s.size(),&r,align|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
@@ -190,43 +225,56 @@ public:
  const wchar_t* GetItemId() const override{return L"dot.omlx.monitor.v1";}
  const wchar_t* GetItemLableText() const override{return L"oMLX";}
  const wchar_t* GetItemValueText() const override{static thread_local std::wstring t;t=label(snapshot());return t.c_str();}
- const wchar_t* GetItemValueSampleText() const override{return L"oMLX Qwen4 · 2 active";}
+ const wchar_t* GetItemValueSampleText() const override{return L"Qwen4 · 2/3 P1 D2";}
  bool IsCustomDraw() const override{return true;}
  int GetItemWidth() const override{auto& s=state();std::lock_guard l(s.mu);return s.cfg.width;}
  void DrawItem(void* context,int x,int y,int w,int h,bool dark) override{
   if(!context||w<=0||h<=0)return;try{
-  auto v=snapshot();HDC dc=(HDC)context;int saved=SaveDC(dc);if(!saved)return;
+  auto snap=snapshot();auto& v=snap.v;auto* q=current(snap);HDC dc=(HDC)context;int saved=SaveDC(dc);if(!saved)return;
   IntersectClipRect(dc,x,y,x+w,y+h);SetBkMode(dc,TRANSPARENT);
-  COLORREF fg=dark?RGB(231,236,244):RGB(24,34,45),muted=dark?RGB(157,173,190):RGB(79,95,109);
+  COLORREF fg=dark?RGB(232,237,244):RGB(24,34,45),muted=dark?RGB(157,173,190):RGB(79,95,109);
   COLORREF cyan=dark?RGB(91,213,240):RGB(0,111,140),green=dark?RGB(95,224,153):RGB(14,119,73),purple=dark?RGB(195,159,250):RGB(106,58,168),orange=dark?RGB(255,183,90):RGB(166,85,8);
   int pad=std::max(2,h/10),dot=std::max(4,h/5),line=std::max(1,h/2);
   int textSize=std::max(8,h<24?h/2:h/2-1);
   HFONT font=CreateFontW(-textSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
   if(font)SelectObject(dc,font);
-  COLORREF color=v.online?(v.limited||v.loading?orange:green):orange;
+  COLORREF color=q?(q->phase==Phase::Prefill?cyan:q->phase==Phase::Decode?green:orange):v.online?muted:orange;
   fill(dc,x+pad,y+(line-dot)/2,dot,dot,color);
-  int left=x+pad+dot+pad,right=x+w-pad;
-  std::wstring counts=v.online?number(v.active)+L" 活跃 / "+number(v.waiting)+L" 排队":L"双击设置";
-  int cw=std::min((right-left)*44/100,textSize*8);
-  drawText(dc,label(v),left,y,right-left-cw-pad,line,fg);
+  int left=x+pad+dot+pad,right=x+w-pad,available=right-left;
+  std::wstring counts=q?summary(snap):v.online?(v.active>0||v.waiting>0?L"实时明细":L""):L"双击设置";
+  SIZE cx{};GetTextExtentPoint32W(dc,counts.c_str(),(int)counts.size(),&cx);
+  int cw=std::min(available*58/100,cx.cx+pad);
+  drawText(dc,label(snap),left,y,available-cw-pad,line,fg);
   drawText(dc,counts,right-cw,y,cw,line,muted,DT_RIGHT);
-  if(v.online){
-   auto hit=v.liveHit?v.liveHit:(v.recentHit?v.recentHit:v.sessionHit);
-   std::wstring cap=v.liveHit?L"实时缓存 ":v.recentHit?L"近期缓存 ":L"会话缓存 ";
-   auto p=v.limited?v.historyPrefill:v.prefill,d=v.limited?v.historyDecode:v.decode;
-   std::wstring ptxt=(v.limited?L"P均 ":L"P ")+rate(p)+L" t/s",dtxt=(v.limited?L"D均 ":L"D ")+rate(d)+L" t/s";
-   int base=right-x-pad,seg=base*29/100,cacheStart=x+pad+seg*2,cacheW=right-cacheStart;
-   drawText(dc,ptxt,x+pad,y+line,seg-pad,h-line,cyan);
-   drawText(dc,dtxt,x+pad+seg,y+line,seg-pad,h-line,green);
-   std::wstring ct=cap+(hit?number(*hit)+L"%":L"—");
-   int bar=hit&&cacheW>110?std::min(cacheW/4,44):0;
-   drawText(dc,ct,cacheStart,y+line,cacheW-bar-pad,h-line,purple);
-   if(bar){int bh=std::max(3,h/9);int by=y+line+(h-line-bh)/2;fill(dc,right-bar,by,bar,bh,dark?RGB(57,45,79):RGB(222,210,239));fill(dc,right-bar,by,(int)(bar*std::clamp(*hit,0.,100.)/100),bh,purple);}
-  }else drawText(dc,L"未获取 oMLX 数据 · 打开设置检查连接",x+pad,y+line,w-pad*2,h-line,muted);
+  int bottom=y+line,bh=h-line,bx=x+pad,bw=w-pad*2;
+  if(q){
+   auto hit=q->hit();std::wstring cache=hit?L"C"+number(*hit)+L"%":L"";
+   SIZE cs{};GetTextExtentPoint32W(dc,cache.c_str(),(int)cache.size(),&cs);int cacheW=hit?cs.cx+pad:0;
+   int dataW=bw-cacheW;
+   if(q->phase==Phase::Prefill){
+    double pct=q->total>0?std::clamp(q->processed/q->total,0.,1.):0.;
+    std::wstring progress=L"P "+(q->total>0?number(pct*100)+L"%":L"—");
+    int group=dataW*37/100, speed=dataW*33/100;
+    SIZE ps{};GetTextExtentPoint32W(dc,progress.c_str(),(int)progress.size(),&ps);
+    int bar=q->total>0?std::max(0,group-ps.cx-2*pad):0;
+    drawText(dc,progress,bx,bottom,group-bar-pad,bh,cyan);
+    if(bar>6){int hh=std::max(3,h/11),by=bottom+(bh-hh)/2;fill(dc,bx+group-bar-pad,by,bar,hh,dark?RGB(45,66,76):RGB(201,222,229));fill(dc,bx+group-bar-pad,by,(int)(bar*pct),hh,cyan);}
+    drawText(dc,rate(q->rate)+L" t/s",bx+group,bottom,speed-pad,bh,cyan);
+    drawText(dc,etaText(q->eta),bx+group+speed,bottom,dataW-group-speed-pad,bh,muted);
+   }else if(q->phase==Phase::Decode){
+    int first=dataW*47/100;
+    drawText(dc,L"D "+rate(q->rate)+L" t/s",bx,bottom,first-pad,bh,green);
+    drawText(dc,L"↑ "+compact(q->generated)+L" tok",bx+first,bottom,dataW-first-pad,bh,fg);
+   }else drawText(dc,L"排队等待 "+(q->age?number(*q->age)+L"s":L""),bx,bottom,dataW-pad,bh,orange);
+   if(hit)drawText(dc,cache,right-cacheW,bottom,cacheW,bh,purple,DT_RIGHT);
+  }else if(v.online&&v.limited)drawText(dc,L"实时详情不可用 · 请检查主 API Key",bx,bottom,bw,bh,orange);
+  else if(v.online&&v.loading)drawText(dc,L"模型加载中…",bx,bottom,bw,bh,muted);
+  else if(v.online&&(v.active>0||v.waiting>0))drawText(dc,L"等待请求明细…",bx,bottom,bw,bh,muted);
+  else if(!v.online)drawText(dc,L"检查连接设置",bx,bottom,bw,bh,muted);
   RestoreDC(dc,saved);if(font)DeleteObject(font);
   }catch(...){}
  }
- int OnMouseEvent(MouseEventType t,int,int,void* parent,int) override{if(t==MT_DBCLICKED){showOptions((HWND)parent);return 1;}return 0;}
+ int OnMouseEvent(MouseEventType t,int,int,void* parent,int) override{if(t==MT_DBCLICKED){showOptions((HWND)parent);return 1;}if(t==MT_WHEEL_UP||t==MT_WHEEL_DOWN){auto& s=state();{std::lock_guard l(s.mu);s.carousel.step(s.view,t==MT_WHEEL_UP?-1:1,nowMs());}if(parent)InvalidateRect((HWND)parent,nullptr,FALSE);return 1;}return 0;}
 };
 class Plugin : public ITMPlugin {
  Item item;
@@ -236,7 +284,7 @@ public:
  void OnInitialize(ITrafficMonitor*) override{start();}
  OptionReturn ShowOptionsDialog(void* p) override{return showOptions((HWND)p);}
  const wchar_t* GetInfo(PluginInfoIndex i) override{
- switch(i){case TMI_NAME:return L"oMLX Monitor";case TMI_DESCRIPTION:return L"实时监控 oMLX 活跃请求、P/D 速度及缓存统计";case TMI_AUTHOR:return L"Josh · Dot";case TMI_COPYRIGHT:return L"2026";case TMI_VERSION:return L"0.1.0";default:return L"";}}
+ switch(i){case TMI_NAME:return L"oMLX Monitor";case TMI_DESCRIPTION:return L"实时监控 oMLX 活跃请求、P/D 速度及缓存统计";case TMI_AUTHOR:return L"Josh · Dot";case TMI_COPYRIGHT:return L"2026";case TMI_VERSION:return L"0.2.0";default:return L"";}}
  const wchar_t* GetTooltipInfo() override{static thread_local std::wstring t;t=tooltip(snapshot());return t.c_str();}
 };
 extern "C" __declspec(dllexport) ITMPlugin* TMPluginGetInstance(){static auto* p=new Plugin;return p;}

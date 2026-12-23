@@ -3,3 +3,4 @@
 #define IDC_KEY 1002
 #define IDC_REFRESH 1003
 #define IDC_WIDTH 1004
+#define IDC_CAROUSEL 1005

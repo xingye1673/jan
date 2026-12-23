@@ -243,7 +243,7 @@ public:
   int left=x+pad+dot+pad,right=x+w-pad,available=right-left;
   std::wstring counts=q?summary(snap):v.online?(v.active>0||v.waiting>0?L"实时明细":L""):L"双击设置";
   SIZE cx{};GetTextExtentPoint32W(dc,counts.c_str(),(int)counts.size(),&cx);
-  int cw=std::min(available*58/100,cx.cx+pad);
+  int cw=std::min(available*58/100,(int)cx.cx+pad);
   drawText(dc,label(snap),left,y,available-cw-pad,line,fg);
   drawText(dc,counts,right-cw,y,cw,line,muted,DT_RIGHT);
   int bottom=y+line,bh=h-line,bx=x+pad,bw=w-pad*2;
@@ -256,7 +256,7 @@ public:
     std::wstring progress=L"P "+(q->total>0?number(pct*100)+L"%":L"—");
     int group=dataW*37/100, speed=dataW*33/100;
     SIZE ps{};GetTextExtentPoint32W(dc,progress.c_str(),(int)progress.size(),&ps);
-    int bar=q->total>0?std::max(0,group-ps.cx-2*pad):0;
+    int bar=q->total>0?std::max(0,group-(int)ps.cx-2*pad):0;
     drawText(dc,progress,bx,bottom,group-bar-pad,bh,cyan);
     if(bar>6){int hh=std::max(3,h/11),by=bottom+(bh-hh)/2;fill(dc,bx+group-bar-pad,by,bar,hh,dark?RGB(45,66,76):RGB(201,222,229));fill(dc,bx+group-bar-pad,by,(int)(bar*pct),hh,cyan);}
     drawText(dc,rate(q->rate)+L" t/s",bx+group,bottom,speed-pad,bh,cyan);
